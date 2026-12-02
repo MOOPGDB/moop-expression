@@ -84,6 +84,9 @@ there, so pick it before the first publish.
   - Why: the old htseq counts used the wrong strand for stranded libraries, assigning 3–7% of reads
     instead of 42–57%.
   - One project can mix library types, so each sample gets its own decision.
+- **Paired-end BAMs** (STAR given both mates): counted with `-p --countReadPairs`, so a count is a fragment.
+  featureCounts' own refusal of the wrong mode tells the layout. A bundle that mixes single- and paired-end
+  BAMs stops. `provenance.json` gives `library_layout`.
 - **TPM:** count ÷ the gene's exon-union length (featureCounts' `Length` column), scaled to 1,000,000 per
   sample. A gene with no length gets `NA`.
 - **Experiment title:** the last part of the sheet's CATEGORY plus its `source` lab, e.g. "Alpha-amanitin

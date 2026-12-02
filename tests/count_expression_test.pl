@@ -77,12 +77,21 @@ open my \$calls, '>>', '$dir/calls.log' or die;
 print \$calls "\@ARGV\\n";
 close \$calls;
 my (\$strand, \$out, \@bams);
+my \$paired_mode = 0;
 while (\@ARGV) {
   my \$arg = shift \@ARGV;
-  if (\$arg eq '-s') { \$strand = shift \@ARGV; }
+  if (\$arg eq '-p') { \$paired_mode = 1; }
+  elsif (\$arg eq '--countReadPairs') { }
+  elsif (\$arg eq '-s') { \$strand = shift \@ARGV; }
   elsif (\$arg eq '-o') { \$out = shift \@ARGV; }
   elsif (\$arg =~ /^-(?:T|a|t|g)\$/) { shift \@ARGV; }
   else { push \@bams, \$arg; }
+}
+## like featureCounts 2.0.2: a paired BAM (PAIRED in its path) needs -p, a single-end one refuses it
+foreach my \$bam (\@bams) {
+  my \$is_paired = \$bam =~ /PAIRED/ ? 1 : 0;
+  if (\$is_paired && !\$paired_mode) { print STDERR "ERROR: Paired-end reads were detected in single-end read library : \$bam\n"; exit 255; }
+  if (!\$is_paired && \$paired_mode) { print STDERR "ERROR: Single-end reads were detected in paired-end read library : \$bam\n"; exit 255; }
 }
 open my \$fh, '>', \$out or die;
 print \$fh "# Program:featureCounts v9.9.9\\n";
@@ -218,6 +227,21 @@ check($? == 0, 'counts a STAR-folder sample', $output4);
 my $provenance4 = decode_json(read_file("$bundle4/provenance.json") || '{}');
 check(($provenance4->{aligner_version} // '') eq '2.7.3a' && ($provenance4->{genome} // '') eq '/genomes/X/',
       'STAR version and genome from Log.out', ($provenance4->{aligner_version} // '') . ' / ' . ($provenance4->{genome} // ''));
+
+# ---- paired-end BAMs (STAR given both mates): counted with -p --countReadPairs; a mix stops
+write_file("$dir/bams/PAIRED_KIND_rev7.bam", "bam");
+write_file("$dir/bams/PAIRED_KIND_rev8.bam", "bam");
+my $bundle_p = "$dir/bundles/PAIRED";
+write_file("$bundle_p/samples.tsv", "sample_id\tgroup\tbam\nR.7\tr\t$dir/bams/PAIRED_KIND_rev7.bam\nR.8\tr\t$dir/bams/PAIRED_KIND_rev8.bam\n");
+my ($status_p, $output_p) = run_count($bundle_p);
+check($status_p == 0, 'a paired-end bundle is counted', $output_p);
+my $prov_p = -s "$bundle_p/provenance.json" ? decode_json(read_file("$bundle_p/provenance.json")) : {};
+check(($prov_p->{library_layout} // '') =~ /^paired-end/, 'provenance says paired-end', $prov_p->{library_layout} // '');
+check(($prov_p->{quantifier_params} // '') =~ /-p --countReadPairs/, 'provenance gives -p --countReadPairs', $prov_p->{quantifier_params} // '');
+my $bundle_m = "$dir/bundles/MIXED";
+write_file("$bundle_m/samples.tsv", "sample_id\tgroup\tbam\nM.7\tr\t$dir/bams/PAIRED_KIND_rev7.bam\nM.1\tr\t$dir/bams/KIND_rev1.bam\n");
+my ($status_m, $output_m) = run_count($bundle_m);
+check($status_m != 0 && $output_m =~ /mixes single-end and paired-end/, 'a bundle mixing single- and paired-end BAMs stops', $output_m);
 
 print "$passed passed, $failed failed\n";
 exit($failed ? 1 : 0);

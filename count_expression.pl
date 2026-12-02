@@ -59,6 +59,8 @@ my $UNSTRANDED_RATIO = 1.5;
 my $LOW_ASSIGNMENT = 0.10;
 ## featureCounts settings that every count uses; part of the reuse check
 my @FC_FIXED = ('-t', 'exon', '-g', 'gene_id');
+## added for paired-end BAMs (STAR given both mates): count each fragment once
+my @FC_PAIRED = ('-p', '--countReadPairs');
 
 sub main {
   my %opt = (threads => 8, strand => 'auto', featurecounts => 'featureCounts');
@@ -191,8 +193,10 @@ sub main {
     aligner_version     => $star->{version},
     quantifier          => 'featureCounts',
     quantifier_version  => featurecounts_version($opt{featurecounts}),
-    quantifier_params   => join(' ', 'featureCounts', @FC_FIXED, '-s <per sample>')
+    quantifier_params   => join(' ', 'featureCounts', @FC_FIXED, ($fc{0}{layout} eq 'paired' ? @FC_PAIRED : ()),
+                                '-s <per sample>')
                            . ' (multimapping and multi-overlapping reads not counted)',
+    library_layout      => $fc{0}{layout} eq 'paired' ? 'paired-end: counts are fragments (read pairs)' : 'single-end: counts are reads',
     strandedness        => \%strandedness,
     strand_rule         => $opt{strand} eq 'auto'
                            ? "auto per sample: stranded when forward/reverse assignment differ >= ${STRANDED_RATIO}x, "
@@ -285,17 +289,23 @@ sub run_featurecounts {
   if ($reuse) {
     print STDERR "featureCounts -s $strand: reusing $out\n";
   } else {
-    my @command = ($opt->{featurecounts}, @FC_FIXED, '-s', $strand, '-T', $opt->{threads},
-                   '-a', $opt->{gtf}, '-o', $out, @bams);
     print STDERR "featureCounts -s $strand: counting " . scalar(@bams) . " BAM(s)\n";
-    unlink $key_file;
+    unlink $key_file, "$out.layout";
     my $log = "$out.log";
-    my @quoted;
-    foreach my $word (@command) {
-      push @quoted, shell_quote($word);
+    ## Single-end first. featureCounts refuses a paired-end BAM without -p and a single-end BAM with it,
+    ## so its own refusal tells the layout: paired BAMs are counted with -p --countReadPairs (one count
+    ## per fragment). A bundle mixing the two stops here.
+    my $layout = 'single';
+    my $status = featurecounts_once($opt, $strand, $out, $log, \@bams, []);
+    if ($status != 0 && read_text($log) =~ /Paired-end reads were detected/i) {
+      $layout = 'paired';
+      $status = featurecounts_once($opt, $strand, $out, $log, \@bams, \@FC_PAIRED);
+      if ($status != 0 && read_text($log) =~ /Single-end reads were detected/i) {
+        die "featureCounts -s $strand: this bundle mixes single-end and paired-end BAMs; "
+          . "make one bundle per library layout\n";
+      }
     }
-    if (system(join(' ', @quoted) . ' > ' . shell_quote($log) . ' 2>&1') != 0) {
-      my $status = $? >> 8;
+    if ($status != 0) {
       my @lines = split /\n/, read_text($log);
       my $first = @lines > 8 ? @lines - 8 : 0;
       my $shown = '';
@@ -304,9 +314,25 @@ sub run_featurecounts {
       }
       die "featureCounts -s $strand failed (exit $status); $log ends:\n$shown";
     }
+    write_file("$out.layout", "$layout\n");
     write_file($key_file, $key);
   }
-  return parse_featurecounts($out, \@bams);
+  my $result = parse_featurecounts($out, \@bams);
+  $result->{layout} = -s "$out.layout" ? (read_text("$out.layout") =~ /paired/ ? 'paired' : 'single') : 'single';
+  return $result;
+}
+
+## One featureCounts call; returns its exit status (0 = success).
+sub featurecounts_once {
+  my ($opt, $strand, $out, $log, $bams, $extra) = @_;
+  my @command = ($opt->{featurecounts}, @FC_FIXED, @$extra, '-s', $strand, '-T', $opt->{threads},
+                 '-a', $opt->{gtf}, '-o', $out, @$bams);
+  my @quoted;
+  foreach my $word (@command) {
+    push @quoted, shell_quote($word);
+  }
+  system(join(' ', @quoted) . ' > ' . shell_quote($log) . ' 2>&1');
+  return $? >> 8;
 }
 
 sub parse_featurecounts {
