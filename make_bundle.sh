@@ -8,6 +8,7 @@
 ## Options:
 ##   --draft-only  draft samples.tsv / experiment.json / review.tsv only; no counting
 ##   --recount     count again even when featureCounts output for the same samples, GTF and settings exists
+##   --conf <file> the settings file (below)
 ##
 ## Per experiment:
 ##   1. draft_expression_metadata.pl -> samples.tsv + experiment.json (only if absent: they are edited by
@@ -17,7 +18,11 @@
 ## finds them. Edit samples.tsv (groups, display order, dropped samples) and rerun: the counts are
 ## reused, so a rerun after an edit takes seconds.
 ##
-## Settings: expression.conf beside this script (copy expression.conf.example), or $EXPRESSION_CONF.
+## Settings (expression.conf; copy expression.conf.example), found in this order:
+##   --conf <file>, then $EXPRESSION_CONF, then ./expression.conf in the folder you run from.
+## Keep it in the working folder (like OMA_v2/ and orthofinder_v2/), not in the repository: it and
+## experiments.tsv hold the data paths. The working folder also holds the downloaded sheets, the
+## Slurm logs and the featureCounts output; the build data folder gets only the finished bundles.
 set -euo pipefail
 
 usage() {
@@ -26,23 +31,15 @@ usage() {
 }
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-EXPRESSION_CONF=${EXPRESSION_CONF:-$HERE/expression.conf}
-[ -r "$EXPRESSION_CONF" ] || { echo "ERROR: no settings file $EXPRESSION_CONF (copy expression.conf.example)" >&2; exit 1; }
-# shellcheck disable=SC1090
-source "$EXPRESSION_CONF"
-: "${MOOP_DATA:?set MOOP_DATA in $EXPRESSION_CONF}"
-EXPERIMENTS=${EXPERIMENTS:-$HERE/experiments.tsv}
-SHEET_CACHE=${SHEET_CACHE:?set SHEET_CACHE in $EXPRESSION_CONF}
-THREADS=${SLURM_CPUS_PER_TASK:-${THREADS:-8}}
-[ -r "$EXPERIMENTS" ] || { echo "ERROR: no experiment list $EXPERIMENTS (copy experiments.tsv.example)" >&2; exit 1; }
 
-ALL=false; SBATCH=false; DRAFT_ONLY=false; RECOUNT=(); NAMES=(); ARGS=("$@")
+ALL=false; SBATCH=false; DRAFT_ONLY=false; RECOUNT=(); NAMES=(); ARGS=("$@"); CONF_ARG=
 while [ $# -gt 0 ]; do
   case "$1" in
     --all)        ALL=true ;;
     --sbatch)     SBATCH=true ;;
     --draft-only) DRAFT_ONLY=true ;;
     --recount)    RECOUNT=(--recount) ;;
+    --conf)       CONF_ARG=${2:?--conf needs a file}; shift ;;
     -h|--help)    usage 0 ;;
     -*)           echo "Unknown option: $1" >&2; usage 1 ;;
     *)            NAMES+=("$1") ;;
@@ -51,6 +48,18 @@ while [ $# -gt 0 ]; do
 done
 $ALL || [ "${#NAMES[@]}" -gt 0 ] || usage 1
 $ALL && [ "${#NAMES[@]}" -gt 0 ] && { echo "--all takes no experiment names" >&2; exit 1; }
+
+EXPRESSION_CONF=${CONF_ARG:-${EXPRESSION_CONF:-$PWD/expression.conf}}
+[ -r "$EXPRESSION_CONF" ] || { echo "ERROR: no settings file $EXPRESSION_CONF (run from the working folder, or give --conf; see expression.conf.example)" >&2; exit 1; }
+EXPRESSION_CONF=$(cd "$(dirname "$EXPRESSION_CONF")" && pwd)/$(basename "$EXPRESSION_CONF")
+# shellcheck disable=SC1090
+source "$EXPRESSION_CONF"
+: "${MOOP_DATA:?set MOOP_DATA in $EXPRESSION_CONF}"
+: "${EXPERIMENTS:?set EXPERIMENTS in $EXPRESSION_CONF}"
+SHEET_CACHE=${SHEET_CACHE:?set SHEET_CACHE in $EXPRESSION_CONF}
+COUNTS_WORK=${COUNTS_WORK:?set COUNTS_WORK in $EXPRESSION_CONF}
+THREADS=${SLURM_CPUS_PER_TASK:-${THREADS:-8}}
+[ -r "$EXPERIMENTS" ] || { echo "ERROR: no experiment list $EXPERIMENTS (copy experiments.tsv.example)" >&2; exit 1; }
 
 if $SBATCH; then
   LOG_DIR=${LOG_DIR:?set LOG_DIR in $EXPRESSION_CONF}
@@ -135,7 +144,7 @@ for name in "${NAMES[@]}"; do
 
   if ! $DRAFT_ONLY; then
     count=(perl "$HERE/count_expression.pl" --bundle "$bundle" --alignments "$alignments" --gtf "$gtf"
-           --threads "$THREADS" "${RECOUNT[@]}")
+           --work "$COUNTS_WORK/$organism/$assembly/$gene_set/$exp" --threads "$THREADS" "${RECOUNT[@]}")
     [ -n "${strand:-}" ] && [ "$strand" != - ] && count+=(--strand "$strand")
     "${count[@]}" || { log "FAIL  $exp — counting failed (above)"; FAILED+=("$exp"); continue; }
   fi

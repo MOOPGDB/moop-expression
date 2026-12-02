@@ -508,10 +508,17 @@ sub draft_experiment {
     $study_title = $record->{study_title} // '';
     last;
   }
-  my $lab      = $master->{source} || sheet_consensus($sheet, $samples, 'source');
-  my $summary  = $master->{experiment} || $study_title || sheet_consensus($sheet, $samples, 'experiment');
-  my $short    = $master->{summary} || sheet_consensus($sheet, $samples, 'summary') || $summary || $project;
-  my $citation = $master->{citation} || sheet_consensus($sheet, $samples, 'citation');
+  ## The sheet first, the master description second (2026-12-02): the sheet is curated, while master
+  ## blocks can be stale or copied from another project (MOLNG-1901's block describes adult tissues,
+  ## with another order's LIMS link; its "Source: Bazzini Lab arb" carries initials).
+  ## The label is the last part of the sheet's CATEGORY ("Gene Expression / Bazzini Lab /
+  ## Alpha-amanitin time course" -> "Alpha-amanitin time course (Bazzini Lab)").
+  my $topic = sheet_consensus($sheet, $samples, 'CATEGORY');
+  $topic = (split m{\s*/\s*}, $topic)[-1] // '' if $topic ne '';
+  my $lab      = sheet_consensus($sheet, $samples, 'source') || $master->{source} || '';
+  my $summary  = sheet_consensus($sheet, $samples, 'experiment') || $master->{experiment} || $study_title;
+  my $short    = $topic || sheet_consensus($sheet, $samples, 'summary') || $master->{summary} || $summary || $project;
+  my $citation = sheet_consensus($sheet, $samples, 'citation') || $master->{citation} || '';
   $citation = '' if $citation =~ /^\?+$/;
   my $bioproject = $master->{bioproject} || sheet_consensus($sheet, $samples, 'bioproject')
                    || ($project =~ /^PRJ[A-Z]{2}\d+$/ ? $project : '');
@@ -522,7 +529,8 @@ sub draft_experiment {
     $access = 'COLLABORATOR';
   }
   return {
-    label             => ucfirst($short) . ($lab ne '' ? " ($lab)" : ''),
+    ## a CATEGORY topic is kept as written ("hox shRNA knockdown": gene names are lower case)
+    label             => ($topic ne '' ? $topic : ucfirst($short)) . ($lab ne '' ? " ($lab)" : ''),
     summary           => $summary,
     lab               => $lab,
     citation          => $citation,

@@ -127,7 +127,8 @@ foreach my $sample ([1, 'rev'], [2, 'uns'], [3, 'amb']) {
 
 sub run_count {
   my ($bundle, @args) = @_;
-  my $command = join(' ', 'perl', $script, "--bundle $bundle", "--gtf $dir/genes.gtf",
+  (my $name = $bundle) =~ s{.*/}{};
+  my $command = join(' ', 'perl', $script, "--bundle $bundle", "--gtf $dir/genes.gtf", "--work $dir/work/$name",
                      "--alignments $dir/alignments", "--featurecounts $stub", @args, '2>&1');
   my $output = `$command`;
   return ($? >> 8, $output);
@@ -146,7 +147,7 @@ my ($rc, $output) = run_count($bundle);
 check($rc == 0, 'counts a mixed project', $output);
 check(scalar($output =~ /MIXED library types/), 'mixed library types are reported', $output);
 check(calls() == 3, 'featureCounts ran once per strand setting', calls());
-check(-d "$dir/data/Org/Asm/GS/expression_work/EXP1", 'work folder beside expression/, not inside it');
+check(-s "$dir/work/EXP1/fc_s2.txt" && !-e "$dir/data/Org/Asm/GS/expression_work", 'featureCounts output goes to --work only');
 
 my ($qc_columns, $qc) = read_tsv("$bundle/qc.tsv");
 check($qc->{'P.1'}{strandedness} eq 'reverse', 'reverse library detected', $qc->{'P.1'}{strandedness});
@@ -210,7 +211,7 @@ write_file("$dir/alignments_KIND_rev/5/5.Aligned.sortedByCoord.out.bam", "bam");
 write_file("$dir/alignments_KIND_rev/5/5.Log.out", "STAR version=2.7.3a\ngenomeDir      /genomes/X/     ~RE-DEFINED\n");
 my $bundle4 = "$dir/data/Org/Asm/GS/expression/EXP4";
 write_file("$bundle4/samples.tsv", "sample_id\tgroup\nS.5\tx\n");
-my $command4 = join(' ', 'perl', $script, "--bundle $bundle4", "--gtf $dir/genes.gtf",
+my $command4 = join(' ', 'perl', $script, "--bundle $bundle4", "--gtf $dir/genes.gtf", "--work $dir/work/EXP4",
                     "--alignments $dir/alignments_KIND_rev", "--featurecounts $stub", '2>&1');
 my $output4 = `$command4`;
 check($? == 0, 'counts a STAR-folder sample', $output4);

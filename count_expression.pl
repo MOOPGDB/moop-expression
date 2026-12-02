@@ -2,7 +2,7 @@
 # Count reads per gene for one expression bundle and write its matrices.
 #
 #   count_expression.pl --bundle <dir> --alignments <STAR dir> --gtf <annotation.gtf>
-#       [--work <dir>] [--threads 8] [--strand auto|0|1|2] [--featurecounts featureCounts] [--recount]
+#       --work <dir> [--threads 8] [--strand auto|0|1|2] [--featurecounts featureCounts] [--recount]
 #
 #   --bundle      the experiment folder, .../<gene_set>/expression/<experiment>/, holding a samples.tsv
 #                 (draft_expression_metadata.pl writes one). Its sample_id column says which samples
@@ -10,9 +10,9 @@
 #                 optional `bam` column names a sample's BAM instead.
 #   --alignments  STAR output, one folder per sample: <dir>/<N>/<N>.Aligned.sortedByCoord.out.bam
 #   --gtf         the gene set's annotation as GTF (exon lines with gene_id = the gene set's gene ids)
-#   --work        featureCounts output (default <gene_set>/expression_work/<experiment>, beside
-#                 expression/, so copy2moop never ships it). Reused on a rerun when the samples, the
-#                 GTF and the settings are unchanged; --recount forces a new count.
+#   --work        where featureCounts output goes: a working folder, never the build data folder
+#                 (make_bundle.sh uses COUNTS_WORK/<organism>/<assembly>/<gene_set>/<experiment>). Reused
+#                 on a rerun when the samples, the GTF and the settings are unchanged; --recount counts again.
 #   --strand      auto (default): decided per sample from the counts (below). 0/1/2 = featureCounts -s
 #                 for every sample (unstranded / forward / reverse); auto's verdict is still reported.
 #
@@ -64,13 +64,13 @@ sub main {
   my %opt = (threads => 8, strand => 'auto', featurecounts => 'featureCounts');
   GetOptions(\%opt, 'bundle=s', 'alignments=s', 'gtf=s', 'work=s', 'threads=i', 'strand=s',
              'featurecounts=s', 'recount') or die usage();
-  die usage() unless $opt{bundle} && $opt{gtf};
+  die usage() unless $opt{bundle} && $opt{gtf} && $opt{work};
   die "--strand must be auto, 0, 1 or 2\n" unless $opt{strand} =~ /^(auto|0|1|2)$/;
   die "No GTF at $opt{gtf}\n" unless -s $opt{gtf};
   my $bundle = $opt{bundle};
   $bundle =~ s{/+$}{};
   my $experiment = basename($bundle);
-  my $work = $opt{work} // dirname(dirname($bundle)) . "/expression_work/$experiment";
+  my $work = $opt{work};
 
   my @samples = read_samples("$bundle/samples.tsv", $opt{alignments});
   make_path($work) unless -d $work;
@@ -230,7 +230,7 @@ sub main {
 
 sub usage {
   return "Usage: $0 --bundle <experiment dir with samples.tsv> --alignments <STAR dir> --gtf <file.gtf> "
-       . "[--work dir] [--threads 8] [--strand auto|0|1|2] [--featurecounts path] [--recount]\n";
+       . "--work <dir> [--threads 8] [--strand auto|0|1|2] [--featurecounts path] [--recount]\n";
 }
 
 ## samples.tsv -> [{ id, bam }], in file order.

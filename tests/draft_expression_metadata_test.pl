@@ -194,11 +194,13 @@ write_file("$raw_y/Sample_Report.csv",
   . "s_2_1_AAA.fastq.gz,PROJY,FemaleMesentery_MM1\ns_3_1_AAA.fastq.gz,PROJY,FemaleMesentery_MM1\n"
   . "s_2_1_CCC.fastq.gz,PROJY,FemaleMesentery_FM1\ns_3_1_CCC.fastq.gz,PROJY,FemaleMesentery_FM1\n");
 write_file("$dir/sheet_y.tsv",
-  join("\t", qw(TRACK_ID NAME technique stage sex time_point treatment tissue ACCESS bioproject NGS_file)) . "\n"
-  . join("\t", 'PROJY.21.pos.bw', 'MaleMesentery_MM1.pos', 'RNASeq', 'adult', 'male', '', '', 'mesentery', 'PUBLIC', 'PRJNA9', 'everything, pasted') . "\n"
-  . join("\t", 'PROJY.22.pos.bw', 'FemaleMesentery_FM1.pos', 'RNASeq', 'adult', 'female', '72 hpf', 'shRNA x', 'mesentery', 'PUBLIC', 'PRJNA9', '') . "\n"
-  . join("\t", 'PROJY.23.pos.bw', 'Whole_1.pos', 'RNASeq', 'adult', '', '', '', '', 'PUBLIC', 'PRJNA9', '') . "\n");
-run_drafter('--project PROJY', "--alignments $dir/alignments", "--sheet $dir/sheet_y.tsv", "--out $dir/out_y");
+  join("\t", qw(TRACK_ID NAME technique stage sex time_point treatment tissue ACCESS bioproject NGS_file CATEGORY source experiment)) . "\n"
+  . join("\t", 'PROJY.21.pos.bw', 'MaleMesentery_MM1.pos', 'RNASeq', 'adult', 'male', '', '', 'mesentery', 'PUBLIC', 'PRJNA9', 'everything, pasted', 'Gene Expression / Lab Y / Sex-specific expression', 'Lab Y', 'Find sex genes') . "\n"
+  . join("\t", 'PROJY.22.pos.bw', 'FemaleMesentery_FM1.pos', 'RNASeq', 'adult', 'female', '72 hpf', 'shRNA x', 'mesentery', 'PUBLIC', 'PRJNA9', '', 'Gene Expression / Lab Y / Sex-specific expression', 'Lab Y', 'Find sex genes') . "\n"
+  . join("\t", 'PROJY.23.pos.bw', 'Whole_1.pos', 'RNASeq', 'adult', '', '', '', '', 'PUBLIC', 'PRJNA9', '', 'Gene Expression / Lab Y / Sex-specific expression', 'Lab Y', 'Find sex genes') . "\n");
+write_file("$dir/master_y.txt", "## Project: PROJY\n## Source: Lab Y xyz\n## Summary: a block copied from another project\n## Citaion: PMID:777\n");
+run_drafter('--project PROJY', "--alignments $dir/alignments", "--sheet $dir/sheet_y.tsv", "--master $dir/master_y.txt",
+            "--out $dir/out_y");
 my %y;
 foreach my $sample (read_tsv("$dir/out_y/samples.tsv")) {
   $y{ $sample->{sample_id} } = $sample;
@@ -221,6 +223,11 @@ check($y_checks{'PROJY.23 name_from_sheet_only'}, 'an unchecked name is listed')
 check($y_checks{'PROJY.21 sheet_fastq_differs'}, 'a pasted NGS_file cell is listed, not trusted');
 my $experiment_y = decode_json(read_file("$dir/out_y/experiment.json"));
 check($experiment_y->{project_accession} eq 'PRJNA9', 'project accession from the sheet bioproject column', $experiment_y->{project_accession});
+check($experiment_y->{label} eq 'Sex-specific expression (Lab Y)', 'label from the sheet CATEGORY and source, not a stale master block',
+      $experiment_y->{label});
+check($experiment_y->{summary} eq 'Find sex genes' && $experiment_y->{lab} eq 'Lab Y', 'summary and lab from the sheet',
+      "$experiment_y->{summary} / $experiment_y->{lab}");
+check($experiment_y->{citation} eq 'PMID:777', 'the master fills what the sheet leaves empty', $experiment_y->{citation});
 
 print "$passed passed, $failed failed\n";
 exit($failed ? 1 : 0);

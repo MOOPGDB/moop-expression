@@ -1,17 +1,20 @@
-# Expression bundle settings (bash syntax). Copy to expression.conf next to the scripts (git-ignored)
-# and edit, or point EXPRESSION_CONF at another file. Read by make_bundle.sh.
-# Every data path lives here or in experiments.tsv -- none in the scripts -- so moving the data means
-# editing these two files only.
+# Expression bundle settings (bash syntax). Keep the real file in a WORKING folder outside the repository
+# (like OMA_v2/ and orthofinder_v2/), as <working folder>/expression.conf, and run make_bundle.sh from
+# there -- or point --conf / EXPRESSION_CONF at it. Every data path lives here or in experiments.tsv,
+# none in the scripts, so moving the data means editing these two files only.
 
-# MOOP's build folder: <organism>/<assembly>/<gene_set>/ ; bundles go to <gene_set>/expression/<experiment>/
-# (copy2moop ships them), featureCounts output to <gene_set>/expression_work/<experiment>/ (never shipped)
+WORK=/path/to/expression_v2
+# MOOP's build folder: <organism>/<assembly>/<gene_set>/ ; finished bundles go to
+# <gene_set>/expression/<experiment>/ there (copy2moop ships them) -- and nothing else
 MOOP_DATA=/path/to/build_and_load_db/v2/data
 # The experiment list (one row per bundle; experiments.tsv.example)
-EXPERIMENTS=/path/to/config/expression/experiments.tsv
+EXPERIMENTS=$WORK/experiments.tsv
 # Downloaded copies of the track sheets, one per sheet per day (kept: what a bundle was drafted from)
-SHEET_CACHE=/path/to/expression_sheets
+SHEET_CACHE=$WORK/sheets
+# featureCounts output, <organism>/<assembly>/<gene_set>/<experiment>/ (reused on reruns)
+COUNTS_WORK=$WORK/featurecounts
 # Slurm logs of make_bundle.sh --sbatch
-LOG_DIR=/path/to/expression_logs
+LOG_DIR=$WORK/logs
 FEATURECOUNTS_MODULE=subread/2.0.2
 # featureCounts threads when not under Slurm (under Slurm: the job's CPUs)
 THREADS=8

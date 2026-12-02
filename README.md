@@ -9,32 +9,39 @@ Turns STAR alignments into the expression bundles MOOP reads: one folder per exp
 | `make_bundle.sh` | The driver: for each experiment in `experiments.tsv`, drafts the metadata and then counts. `--sbatch` submits the run to Slurm. |
 | `draft_expression_metadata.pl` | Writes `samples.tsv` and `experiment.json` (only when they are absent, because you edit them by hand) and `review.tsv` (on every run). |
 | `count_expression.pl` | Runs featureCounts and writes `counts.tsv`, `tpm.tsv`, `qc.tsv` and `provenance.json`. |
-| `expression.conf.example` | Settings: where the build data, sheets and logs are. Copy it to `expression.conf`. |
-| `experiments.tsv.example` | One row per bundle: its organism, gene set, project, alignments, GTF, sheet and options. Copy it to `experiments.tsv`. |
+| `expression.conf.example` | Settings: where the build data, sheets, logs and featureCounts output are. Copy it to your working folder as `expression.conf`. |
+| `experiments.tsv.example` | One row per bundle: its organism, gene set, project, alignments, GTF, sheet and options. Copy it to your working folder as `experiments.tsv`. |
 | `tests/` | Tests that run on made-up data: `perl tests/draft_expression_metadata_test.pl`, `perl tests/count_expression_test.pl`. |
 
-`expression.conf` and `experiments.tsv` are git-ignored. **All data paths live in these two files, never
-in the scripts**, so when the data moves you edit only these two files.
+**The repository holds only the scripts.** `expression.conf` and `experiments.tsv` live in a working
+folder outside it, like `OMA_v2/` and `orthofinder_v2/`. The same folder holds the downloaded sheets
+(`sheets/`), the Slurm logs (`logs/`) and the featureCounts output (`featurecounts/`). The build data
+folder gets only the finished bundles. **All data paths live in those two files, never in the
+scripts**, so when the data moves you edit only those two files.
 
 ## Setup
 
 ```bash
-cd config/expression
-cp expression.conf.example expression.conf        # set MOOP_DATA, SHEET_CACHE, LOG_DIR
-cp experiments.tsv.example experiments.tsv        # one row per experiment
+mkdir -p /path/to/expression_v2 && cd /path/to/expression_v2
+cp <repo>/config/expression/expression.conf.example expression.conf   # set WORK and MOOP_DATA
+cp <repo>/config/expression/experiments.tsv.example experiments.tsv   # one row per experiment
 ```
+
+`make_bundle.sh` reads `--conf <file>`, else `$EXPRESSION_CONF`, else `./expression.conf`, so run it from
+the working folder.
 
 ## Making a bundle
 
 ```bash
-./make_bundle.sh --draft-only <experiment>   # 1. draft; read review.tsv; edit samples.tsv / experiment.json
-./make_bundle.sh --sbatch <experiment>       # 2. count (6 min for 18 samples, 8 CPUs)
-./make_bundle.sh <experiment>                # after more edits to samples.tsv: the counts are reused, seconds
-./make_bundle.sh --all                       # every experiment in experiments.tsv
+cd /path/to/expression_v2; MB=<repo>/config/expression/make_bundle.sh
+$MB --draft-only <experiment>   # 1. draft; read review.tsv; edit samples.tsv / experiment.json
+$MB --sbatch <experiment>       # 2. count (6 min for 18 samples, 8 CPUs)
+$MB <experiment>                # after more edits to samples.tsv: the counts are reused, seconds
+$MB --all                       # every experiment in experiments.tsv
 ```
 
 The bundle goes to `$MOOP_DATA/<organism>/<assembly>/<gene_set>/expression/<experiment>/`.
-featureCounts output goes to `.../<gene_set>/expression_work/<experiment>/`, which is never shipped.
+featureCounts output goes to `$COUNTS_WORK/<organism>/<assembly>/<gene_set>/<experiment>/` in the working folder.
 
 **The experiment name is permanent.** Once a bundle is on the site, its folder name is an identifier
 there, so pick it before the first publish.
@@ -72,6 +79,9 @@ there, so pick it before the first publish.
   - One project can mix library types, so each sample gets its own decision.
 - **TPM:** count ÷ the gene's exon-union length (featureCounts' `Length` column), scaled to 1,000,000 per
   sample. A gene with no length gets `NA`.
+- **Experiment title:** the last part of the sheet's CATEGORY plus its `source` lab, e.g. "Alpha-amanitin
+  time course (Bazzini Lab)". The sheet comes first and `MASTER_DATA_DESCRIPTION.txt` only fills gaps,
+  because some master blocks are stale. MOLNG-1901's block, for example, describes adult tissues.
 - **Low assignment:** `qc.tsv` marks `low_assignment` when under 10% of a sample's reads are assigned.
 - **`provenance.json`:** the GTF and its md5, the STAR version and genome, the featureCounts version and
   the strand of each sample. A `notes` value you write there survives reruns.
