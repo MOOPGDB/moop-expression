@@ -14,6 +14,9 @@
 ## '-' in a column means its default: gtf - = $MOOP_DATA/<organism>/<assembly>/<gene_set>/genes.gtf,
 ## sheet/master - = none, names - = sheet, strand - = auto.
 ##
+## A public project (PRJ...) has its ENA run report downloaded, so its sample names are checked against
+## the runs their FASTQs came from, as the core's Sample_Report.csv does for in-house runs.
+##
 ## Per experiment:
 ##   1. draft_expression_metadata.pl -> samples.tsv + experiment.json (only if absent: they are edited by
 ##      hand), review.tsv (always). A label shift in the sheet stops that experiment here.
@@ -122,6 +125,22 @@ sheet_file() {
   printf '%s\n' "$out"
 }
 
+## A public project (PRJNA/PRJEB/PRJDB...) gets its ENA run report, once per project per day, into SHEET_CACHE:
+## the drafter checks each sample's sheet name against the run its FASTQ came from (SRR... -> ENA sample title).
+ena_file() {
+  local project=$1 out
+  out=$SHEET_CACHE/ena_${project}_$(date +%F).tsv
+  if [ ! -s "$out" ]; then
+    mkdir -p "$SHEET_CACHE"
+    curl -sfL "https://www.ebi.ac.uk/ena/portal/api/filereport?accession=$project&result=read_run&fields=run_accession,sample_accession,sample_title,study_title,library_strategy&format=tsv" -o "$out.tmp" \
+      || { echo "ERROR: cannot download the ENA run report for $project" >&2; rm -f "$out.tmp"; return 1; }
+    head -1 "$out.tmp" | grep -q '^run_accession' \
+      || { echo "ERROR: ENA gave no run report for $project" >&2; rm -f "$out.tmp"; return 1; }
+    mv "$out.tmp" "$out"
+  fi
+  printf '%s\n' "$out"
+}
+
 command -v featureCounts >/dev/null 2>&1 || {
   command -v module >/dev/null 2>&1 || source /etc/profile.d/modules.sh
   module load "${FEATURECOUNTS_MODULE:-subread/2.0.2}"
@@ -149,6 +168,10 @@ for name in "${NAMES[@]}"; do
     draft+=(--sheet "$sheet_path")
   fi
   [ -n "${master:-}" ] && [ "$master" != - ] && draft+=(--master "$master")
+  if [[ "$project" =~ ^PRJ[A-Z]{2}[0-9]+$ ]]; then
+    ena_path=$(ena_file "$project") || { log "FAIL  $exp — ENA report"; FAILED+=("$exp"); continue; }
+    draft+=(--ena "$ena_path")
+  fi
   [ -n "${names:-}" ] && [ "$names" != - ] && draft+=(--names "$names")
   "${draft[@]}" || { log "FAIL  $exp — drafting stopped (above); nothing counted"; FAILED+=("$exp"); continue; }
 

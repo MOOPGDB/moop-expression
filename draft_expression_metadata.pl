@@ -115,7 +115,8 @@ sub main {
     }
     die "$project: LABEL SHIFT -- the sheet gives these reads another sample's name. Nothing written.\n"
       . $listed
-      . "Fix the sheet (who each track's reads are: <N>.Log.out readFilesIn -> Sample_Report.csv), or\n"
+      . "Fix the sheet (who each track's reads are: <N>.Log.out readFilesIn -> Sample_Report.csv, or the\n"
+      . "SRR in the FASTQ name for a public run), or\n"
       . "rerun with --names core to name every sample from its reads.\n";
   }
   die "No RNA-seq sample in $project\n" unless @rna_samples;
@@ -194,11 +195,17 @@ sub name_sample {
   my $reads_name = @core_names == 1 ? $core_names[0] : $ena_record ? ena_name($ena_record) : undef;
   $sample->{core_name} = $reads_name // '';
   my $sheet_name = $row ? strip_strand($row->{NAME}) : '';
+  ## a public run is identified by its accession, not by ENA's short sample title ("mercury" for
+  ## Hg_treated_Nematostella_2): the sheet's SRR equal to the aligned FASTQ's SRR verifies the sample
+  my ($sheet_run) = $row ? (($row->{accession} // '') =~ $RUN_ACCESSION) : ();
+  my $run_verified = !@core_names && defined $sheet_run && keys %runs == 1 && $sheet_run eq $sample->{run_accession};
   if ($names_from eq 'sheet' && $sheet_name ne '') {
     $sample->{name}        = $sheet_name;
-    $sample->{name_source} = 'sheet';
+    $sample->{name_source} = $run_verified ? 'sheet (run accession checked)' : 'sheet';
     $sample->{biosample}   = $ena_record->{sample_accession} // '' if $ena_record;
-    if (!defined $reads_name) {
+    if ($run_verified) {
+      ## checked by accession; the ENA title stays in core_name for reference
+    } elsif (!defined $reads_name) {
       push @$review, [$id, 'name_from_sheet_only', '', $sheet_name,
                       'no core report or ENA record for these reads: the name is not checked against the reads'];
     } elsif ($reads_name ne $sheet_name) {
@@ -264,8 +271,13 @@ sub name_sample {
   if ($row) {
     my ($sheet_run) = ($row->{accession} // '') =~ $RUN_ACCESSION;
     if (defined $sheet_run && $sample->{run_accession} ne '' && $sheet_run ne $sample->{run_accession}) {
-      push @$review, [$id, 'sheet_accession_differs', $sample->{run_accession}, $sheet_run,
-                      'the sheet gives another run accession than the reads STAR aligned'];
+      if ($names_from eq 'sheet' && keys %runs == 1) {
+        ## the track's run is not the run its reads came from: a label shift
+        push @$shifts, "$id: the reads are run $sample->{run_accession}; the sheet says this track is run $sheet_run";
+      } else {
+        push @$review, [$id, 'sheet_accession_differs', $sample->{run_accession}, $sheet_run,
+                        'the sheet gives another run accession than the reads STAR aligned'];
+      }
     }
     my @not_aligned;
     foreach my $sheet_file (split /[,;\s]+/, ($row->{NGS_file} // '')) {
@@ -513,8 +525,9 @@ sub draft_experiment {
   ## with another order's LIMS link; its "Source: Bazzini Lab arb" carries initials).
   ## The label is the last part of the sheet's CATEGORY ("Gene Expression / Bazzini Lab /
   ## Alpha-amanitin time course" -> "Alpha-amanitin time course (Bazzini Lab)").
-  my $topic = sheet_consensus($sheet, $samples, 'CATEGORY');
-  $topic = (split m{\s*/\s*}, $topic)[-1] // '' if $topic ne '';
+  ## Only a CATEGORY of 3+ parts has a topic: "Gene Expression / Zilberman Lab" names only the lab.
+  my @category_parts = split m{\s*/\s*}, sheet_consensus($sheet, $samples, 'CATEGORY');
+  my $topic = @category_parts >= 3 ? $category_parts[-1] : '';
   my $lab      = sheet_consensus($sheet, $samples, 'source') || $master->{source} || '';
   my $summary  = sheet_consensus($sheet, $samples, 'experiment') || $master->{experiment} || $study_title;
   my $short    = $topic || sheet_consensus($sheet, $samples, 'summary') || $master->{summary} || $summary || $project;

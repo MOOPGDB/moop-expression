@@ -229,5 +229,40 @@ check($experiment_y->{summary} eq 'Find sex genes' && $experiment_y->{lab} eq 'L
       "$experiment_y->{summary} / $experiment_y->{lab}");
 check($experiment_y->{citation} eq 'PMID:777', 'the master fills what the sheet leaves empty', $experiment_y->{citation});
 
+# ---- a public project with a sheet: the SRR in the sheet checks each sample, not ENA's short title
+write_file("$dir/sheet_p.tsv", join("\t", qw(TRACK_ID NAME technique accession)) . "\n"
+  . join("\t", 'PRJNA1.11.bw', 'gastrula_rep1', 'RNASeq', 'SRR100') . "\n"
+  . join("\t", 'PRJNA1.12.bw', 'gastrula_rep2', 'RNASeq', 'SRR101') . "\n");
+run_drafter('--project PRJNA1', "--alignments $dir/alignments", "--ena $dir/ena.tsv", "--sheet $dir/sheet_p.tsv",
+            "--out $dir/out_p2");
+my %p2;
+foreach my $sample (read_tsv("$dir/out_p2/samples.tsv")) {
+  $p2{ $sample->{sample_id} } = $sample;
+}
+check(($p2{'PRJNA1.11'}{name} // '') eq 'gastrula_rep1' && ($p2{'PRJNA1.11'}{name_source} // '') eq 'sheet (run accession checked)',
+      "a sheet name whose SRR matches the reads' run is verified", "$p2{'PRJNA1.11'}{name} / $p2{'PRJNA1.11'}{name_source}");
+my %p2_checks;
+foreach my $entry (read_tsv("$dir/out_p2/review.tsv")) {
+  $p2_checks{"$entry->{sample_id} $entry->{check}"} = 1;
+}
+check(!$p2_checks{'PRJNA1.11 core_name_differs'} && !$p2_checks{'PRJNA1.11 name_from_sheet_only'},
+      "ENA's differing title is not listed when the run accession matches");
+write_file("$dir/sheet_p3.tsv", join("\t", qw(TRACK_ID NAME technique accession)) . "\n"
+  . join("\t", 'PRJNA1.11.bw', 'gastrula_rep1', 'RNASeq', 'SRR101') . "\n"
+  . join("\t", 'PRJNA1.12.bw', 'gastrula_rep2', 'RNASeq', 'SRR100') . "\n");
+my $refused_p = run_drafter_fails('--project PRJNA1', "--alignments $dir/alignments", "--ena $dir/ena.tsv",
+                                  "--sheet $dir/sheet_p3.tsv", "--out $dir/out_p3");
+check(scalar($refused_p =~ /LABEL SHIFT/) && scalar($refused_p =~ /PRJNA1\.11: the reads are run SRR100; the sheet says this track is run SRR101/),
+      'swapped run accessions stop the run', $refused_p);
+
+# ---- a two-part CATEGORY names only the lab: no "Lab Z (Lab Z)" title
+my $raw_z = "$dir/raw/PROJZ/FC";
+star_log(31, "$raw_z/SRR900.fastq.gz");
+write_file("$dir/sheet_z.tsv", join("\t", qw(TRACK_ID NAME technique CATEGORY source summary)) . "\n"
+  . join("\t", 'PROJZ.31.bw', 'adult_1', 'RNASeq', 'Gene Expression / Lab Z', 'Lab Z', 'adult polyps') . "\n");
+run_drafter('--project PROJZ', "--alignments $dir/alignments", "--sheet $dir/sheet_z.tsv", "--out $dir/out_z");
+my $experiment_z = decode_json(read_file("$dir/out_z/experiment.json"));
+check($experiment_z->{label} eq 'Adult polyps (Lab Z)', 'a two-part CATEGORY falls back to the sheet summary', $experiment_z->{label});
+
 print "$passed passed, $failed failed\n";
 exit($failed ? 1 : 0);
