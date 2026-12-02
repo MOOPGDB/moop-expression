@@ -1,0 +1,149 @@
+#!/usr/bin/bash
+## Build expression bundles (notes/EXPRESSION_BUNDLE_SPEC.md) for experiments listed in experiments.tsv.
+##
+##   make_bundle.sh <experiment> [<experiment> ...]   these experiments
+##   make_bundle.sh --all                             every experiment in experiments.tsv
+##   make_bundle.sh --sbatch <same arguments>         submit the same run to Slurm instead
+##
+## Options:
+##   --draft-only  draft samples.tsv / experiment.json / review.tsv only; no counting
+##   --recount     count again even when featureCounts output for the same samples, GTF and settings exists
+##
+## Per experiment:
+##   1. draft_expression_metadata.pl -> samples.tsv + experiment.json (only if absent: they are edited by
+##      hand), review.tsv (always). A label shift in the sheet stops that experiment here.
+##   2. count_expression.pl -> counts.tsv, tpm.tsv, qc.tsv, provenance.json (strand decided per sample).
+## Bundles go to $MOOP_DATA/<organism>/<assembly>/<gene_set>/expression/<experiment>/, where copy2moop
+## finds them. Edit samples.tsv (groups, display order, dropped samples) and rerun: the counts are
+## reused, so a rerun after an edit takes seconds.
+##
+## Settings: expression.conf beside this script (copy expression.conf.example), or $EXPRESSION_CONF.
+set -euo pipefail
+
+usage() {
+  awk 'NR > 1 && /^##/ { sub(/^## ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"
+  exit "${1:-1}"
+}
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+EXPRESSION_CONF=${EXPRESSION_CONF:-$HERE/expression.conf}
+[ -r "$EXPRESSION_CONF" ] || { echo "ERROR: no settings file $EXPRESSION_CONF (copy expression.conf.example)" >&2; exit 1; }
+# shellcheck disable=SC1090
+source "$EXPRESSION_CONF"
+: "${MOOP_DATA:?set MOOP_DATA in $EXPRESSION_CONF}"
+EXPERIMENTS=${EXPERIMENTS:-$HERE/experiments.tsv}
+SHEET_CACHE=${SHEET_CACHE:?set SHEET_CACHE in $EXPRESSION_CONF}
+THREADS=${SLURM_CPUS_PER_TASK:-${THREADS:-8}}
+[ -r "$EXPERIMENTS" ] || { echo "ERROR: no experiment list $EXPERIMENTS (copy experiments.tsv.example)" >&2; exit 1; }
+
+ALL=false; SBATCH=false; DRAFT_ONLY=false; RECOUNT=(); NAMES=(); ARGS=("$@")
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --all)        ALL=true ;;
+    --sbatch)     SBATCH=true ;;
+    --draft-only) DRAFT_ONLY=true ;;
+    --recount)    RECOUNT=(--recount) ;;
+    -h|--help)    usage 0 ;;
+    -*)           echo "Unknown option: $1" >&2; usage 1 ;;
+    *)            NAMES+=("$1") ;;
+  esac
+  shift
+done
+$ALL || [ "${#NAMES[@]}" -gt 0 ] || usage 1
+$ALL && [ "${#NAMES[@]}" -gt 0 ] && { echo "--all takes no experiment names" >&2; exit 1; }
+
+if $SBATCH; then
+  LOG_DIR=${LOG_DIR:?set LOG_DIR in $EXPRESSION_CONF}
+  mkdir -p "$LOG_DIR"
+  PASS=()
+  for arg in "${ARGS[@]}"; do
+    [ "$arg" = --sbatch ] || PASS+=("$(printf '%q' "$arg")")
+  done
+  exec sbatch --job-name=expr_bundle --cpus-per-task="${SBATCH_CPUS:-8}" --mem="${SBATCH_MEM:-16G}" \
+    --time="${SBATCH_TIME:-12:00:00}" --output="$LOG_DIR/expr_bundle_%j.log" \
+    --export=ALL,EXPRESSION_CONF="$EXPRESSION_CONF" \
+    --wrap="$(printf '%q' "$HERE/make_bundle.sh") ${PASS[*]}"
+fi
+
+log() { echo "[$(date '+%F %T')] $*"; }
+
+## experiments.tsv rows (comments and the header skipped), tab-separated; '-' means none
+ROWS=()
+while IFS= read -r line; do
+  ROWS+=("$line")
+done < <(awk -F'\t' '/^#/ || /^[[:space:]]*$/ || $1 == "experiment" { next } { print }' "$EXPERIMENTS")
+
+row_for() {
+  local name=$1 row
+  for row in "${ROWS[@]}"; do
+    [ "${row%%$'\t'*}" = "$name" ] && { printf '%s\n' "$row"; return 0; }
+  done
+  return 1
+}
+
+if $ALL; then
+  for row in "${ROWS[@]}"; do NAMES+=("${row%%$'\t'*}"); done
+fi
+
+## A Google Sheets URL is downloaded once per sheet per day into SHEET_CACHE; a file is used as it is.
+declare -A SHEET_DONE=()
+sheet_file() {
+  local sheet=$1 id gid out
+  if [[ "$sheet" != https://docs.google.com/spreadsheets/d/* ]]; then
+    [ -r "$sheet" ] || { echo "ERROR: sheet file $sheet not readable" >&2; return 1; }
+    printf '%s\n' "$sheet"; return 0
+  fi
+  id=${sheet#https://docs.google.com/spreadsheets/d/}; id=${id%%/*}
+  gid=0
+  [[ "$sheet" =~ gid=([0-9]+) ]] && gid=${BASH_REMATCH[1]}
+  out=$SHEET_CACHE/${id}_${gid}_$(date +%F).tsv
+  if [ -z "${SHEET_DONE[$out]:-}" ]; then
+    mkdir -p "$SHEET_CACHE"
+    curl -sfL "https://docs.google.com/spreadsheets/d/$id/export?format=tsv&gid=$gid" -o "$out.tmp" \
+      || { echo "ERROR: cannot download the sheet $id (gid $gid); is it shared for viewing?" >&2; rm -f "$out.tmp"; return 1; }
+    head -1 "$out.tmp" | grep -q '^TRACK_ID' \
+      || { echo "ERROR: $id gid $gid is not the track sheet (no TRACK_ID header)" >&2; rm -f "$out.tmp"; return 1; }
+    mv "$out.tmp" "$out"
+    SHEET_DONE[$out]=1
+  fi
+  printf '%s\n' "$out"
+}
+
+command -v featureCounts >/dev/null 2>&1 || {
+  command -v module >/dev/null 2>&1 || source /etc/profile.d/modules.sh
+  module load "${FEATURECOUNTS_MODULE:-subread/2.0.2}"
+}
+
+FAILED=()
+for name in "${NAMES[@]}"; do
+  row=$(row_for "$name") || { log "FAIL  $name — not in $EXPERIMENTS"; FAILED+=("$name"); continue; }
+  IFS=$'\t' read -r exp organism assembly gene_set project alignments gtf sheet master names strand <<<"$row"
+  [[ "$exp" =~ ^[A-Za-z0-9_.-]+$ ]] || { log "FAIL  $exp — experiment names use letters, digits, _ . - only"; FAILED+=("$exp"); continue; }
+  gs_dir=$MOOP_DATA/$organism/$assembly/$gene_set
+  [ -d "$gs_dir" ] || { log "FAIL  $exp — no gene set build folder $gs_dir"; FAILED+=("$exp"); continue; }
+  bundle=$gs_dir/expression/$exp
+  log "==== $exp  ($organism $assembly $gene_set, project $project)"
+
+  draft=(perl "$HERE/draft_expression_metadata.pl" --project "$project" --alignments "$alignments" --out "$bundle")
+  if [ -n "${sheet:-}" ] && [ "$sheet" != - ]; then
+    sheet_path=$(sheet_file "$sheet") || { log "FAIL  $exp — sheet"; FAILED+=("$exp"); continue; }
+    draft+=(--sheet "$sheet_path")
+  fi
+  [ -n "${master:-}" ] && [ "$master" != - ] && draft+=(--master "$master")
+  [ -n "${names:-}" ] && [ "$names" != - ] && draft+=(--names "$names")
+  "${draft[@]}" || { log "FAIL  $exp — drafting stopped (above); nothing counted"; FAILED+=("$exp"); continue; }
+
+  if ! $DRAFT_ONLY; then
+    count=(perl "$HERE/count_expression.pl" --bundle "$bundle" --alignments "$alignments" --gtf "$gtf"
+           --threads "$THREADS" "${RECOUNT[@]}")
+    [ -n "${strand:-}" ] && [ "$strand" != - ] && count+=(--strand "$strand")
+    "${count[@]}" || { log "FAIL  $exp — counting failed (above)"; FAILED+=("$exp"); continue; }
+  fi
+  n_review=$(( $(wc -l < "$bundle/review.tsv") - 1 ))
+  log "OK    $exp — $bundle  (review.tsv: $n_review line(s) to look at)"
+done
+
+if [ "${#FAILED[@]}" -gt 0 ]; then
+  log "FAILED: ${FAILED[*]}"
+  exit 1
+fi

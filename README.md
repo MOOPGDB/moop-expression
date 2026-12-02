@@ -1,0 +1,77 @@
+# Expression bundles (compute side)
+
+Turns STAR alignments into the expression bundles MOOP reads: one folder per experiment with
+`samples.tsv`, `experiment.json`, `counts.tsv`, `tpm.tsv`, `qc.tsv` and `provenance.json`. The format is
+`notes/EXPRESSION_BUNDLE_SPEC.md`. copy2moop ships the bundles with the gene set.
+
+| File | What it does |
+|---|---|
+| `make_bundle.sh` | The driver: for each experiment in `experiments.tsv`, drafts the metadata and then counts. `--sbatch` submits the run to Slurm. |
+| `draft_expression_metadata.pl` | Writes `samples.tsv` and `experiment.json` (only when they are absent, because you edit them by hand) and `review.tsv` (on every run). |
+| `count_expression.pl` | Runs featureCounts and writes `counts.tsv`, `tpm.tsv`, `qc.tsv` and `provenance.json`. |
+| `expression.conf.example` | Settings: where the build data, sheets and logs are. Copy it to `expression.conf`. |
+| `experiments.tsv.example` | One row per bundle: its organism, gene set, project, alignments, GTF, sheet and options. Copy it to `experiments.tsv`. |
+| `tests/` | Tests that run on made-up data: `perl tests/draft_expression_metadata_test.pl`, `perl tests/count_expression_test.pl`. |
+
+`expression.conf` and `experiments.tsv` are git-ignored. **All data paths live in these two files, never
+in the scripts**, so when the data moves you edit only these two files.
+
+## Setup
+
+```bash
+cd config/expression
+cp expression.conf.example expression.conf        # set MOOP_DATA, SHEET_CACHE, LOG_DIR
+cp experiments.tsv.example experiments.tsv        # one row per experiment
+```
+
+## Making a bundle
+
+```bash
+./make_bundle.sh --draft-only <experiment>   # 1. draft; read review.tsv; edit samples.tsv / experiment.json
+./make_bundle.sh --sbatch <experiment>       # 2. count (6 min for 18 samples, 8 CPUs)
+./make_bundle.sh <experiment>                # after more edits to samples.tsv: the counts are reused, seconds
+./make_bundle.sh --all                       # every experiment in experiments.tsv
+```
+
+The bundle goes to `$MOOP_DATA/<organism>/<assembly>/<gene_set>/expression/<experiment>/`.
+featureCounts output goes to `.../<gene_set>/expression_work/<experiment>/`, which is never shipped.
+
+**The experiment name is permanent.** Once a bundle is on the site, its folder name is an identifier
+there, so pick it before the first publish.
+
+## How samples are named (draft_expression_metadata.pl)
+
+- **Which samples:** a project's samples are the STAR folders whose `Log.out` `readFilesIn` has
+  `/<project>/` in a FASTQ path. ChIP and other non-RNA libraries are dropped and listed in `review.tsv`.
+- **Default `names = sheet`:** the track sheet's NAME is used, because the sheet is curated by hand.
+  - Each sample's reads are still looked up in the core's `Sample_Report.csv` (in-house runs) or ENA
+    (public runs).
+  - A sample whose core name differs is listed in `review.tsv` as `core_name_differs`. Example: MOLNG-1180
+    samples 31/32/38 are "FemaleMesentery_MM*" in the core report and male in the sheet; the male-specific
+    genes confirm male (2026-12-02).
+  - **A label shift stops the run:** this is when the core's name for a sample's reads is the sheet's name
+    for another sample. It is the MOLNG-1901/2127 pattern of 2026-10-21, where 22 of 24 samples were wrong.
+- **`names = core`:** the reads' own names win instead.
+- **`NGS_file`:** the sheet's NGS_file column is compared with the aligned FASTQs but never trusted, because
+  some of its cells are blank or pasted.
+- **Sheet columns used:** stage, tissue, condition, sex, time_point (→ `time`), treatment, biosample,
+  bioproject, ACCESS (→ `access_level`) and the track files.
+- **Groups:** a group comes from the name (`hox1a-sh2-1` → group `hox1a-sh2`, replicate 1). Check it; you
+  set groups and display order by editing `samples.tsv`.
+
+## How counting works (count_expression.pl)
+
+- **Command:** `featureCounts -t exon -g gene_id`. Reads that map to several places or overlap several
+  genes are not counted, as with htseq-count's defaults.
+- **Strand, decided per sample:** every sample is counted unstranded, forward and reverse. The sample is
+  stranded when one of forward/reverse assigns ≥3× the other, and unstranded when they are within 1.5×.
+  Anything in between stops the run; give `strand` in `experiments.tsv` to settle it. `qc.tsv` shows all
+  three shares for every sample.
+  - Why: the old htseq counts used the wrong strand for stranded libraries, assigning 3–7% of reads
+    instead of 42–57%.
+  - One project can mix library types, so each sample gets its own decision.
+- **TPM:** count ÷ the gene's exon-union length (featureCounts' `Length` column), scaled to 1,000,000 per
+  sample. A gene with no length gets `NA`.
+- **Low assignment:** `qc.tsv` marks `low_assignment` when under 10% of a sample's reads are assigned.
+- **`provenance.json`:** the GTF and its md5, the STAR version and genome, the featureCounts version and
+  the strand of each sample. A `notes` value you write there survives reruns.
