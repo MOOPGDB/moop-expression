@@ -11,7 +11,8 @@ Turns STAR alignments into the expression bundles MOOP reads: one folder per exp
 | `count_expression.pl` | Runs featureCounts and writes `counts.tsv`, `tpm.tsv`, `qc.tsv` and `provenance.json`. |
 | `expression.conf.example` | Settings: where the build data, sheets, logs and featureCounts output are. Copy it to your working folder as `expression.conf`. |
 | `experiments.tsv.example` | One row per bundle: its organism, gene set, project, alignments, GTF, sheet and options. Copy it to your working folder as `experiments.tsv`. |
-| `tests/` | Tests that run on made-up data: `perl tests/draft_expression_metadata_test.pl`, `perl tests/count_expression_test.pl`. |
+| `check_expression_bundle.pl` | Checks a bundle against the rules the site's code applies (notes/EXPRESSION_CHECKER_FROM_WEB_2026-12-02.md). Errors = the site would hide the experiment or break gene pages; exit 1. Run by make_bundle.sh after counting and by copy2moop_v2.sh before sending. `--gene-set <dir>` checks every bundle of a gene set. |
+| `tests/` | Tests that run on made-up data: `perl tests/draft_expression_metadata_test.pl`, `perl tests/count_expression_test.pl`, `perl tests/check_expression_bundle_test.pl`. |
 
 **The repository holds only the scripts.** `expression.conf` and `experiments.tsv` live in a working
 folder outside it, like `OMA_v2/` and `orthofinder_v2/`. The same folder holds the downloaded sheets
