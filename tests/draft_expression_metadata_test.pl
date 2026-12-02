@@ -255,6 +255,23 @@ my $refused_p = run_drafter_fails('--project PRJNA1', "--alignments $dir/alignme
 check(scalar($refused_p =~ /LABEL SHIFT/) && scalar($refused_p =~ /PRJNA1\.11: the reads are run SRR100; the sheet says this track is run SRR101/),
       'swapped run accessions stop the run', $refused_p);
 
+# ---- a paired-end library aligned one read at a time (Smith WH_Bell, 2026-12-02)
+my $raw_w = "$dir/raw/PROJW/FC";
+star_log(41, "$raw_w/0h_A_ACG_L001_R1_001.fastq.gz", "$raw_w/0h_A_ACG_L001_R1_002.fastq.gz");   # R1 only: fine
+star_log(42, "$raw_w/0h_A_ACG_L001_R2_001.fastq.gz", "$raw_w/0h_A_ACG_L001_R2_002.fastq.gz");   # its mate
+star_log(43, "$raw_w/1h_A_GGT_L001_R1_001.fastq.gz", "$raw_w/1h_A_GGT_L001_R2_001.fastq.gz");   # mixed
+write_file("$dir/alignments/44/44.Log.out", "STAR version=2.7.3a\n"
+  . "readFilesIn    $raw_w/2h_A_TTA_L001_R1_001.fastq.gz   $raw_w/2h_A_TTA_L001_R2_001.fastq.gz     ~RE-DEFINED\n");   # a real pair
+run_drafter('--project PROJW', "--alignments $dir/alignments", "--out $dir/out_w");
+my %w_checks;
+foreach my $entry (read_tsv("$dir/out_w/review.tsv")) {
+  $w_checks{"$entry->{sample_id} $entry->{check}"} = 1;
+}
+check($w_checks{'PROJW.42 read2_only'}, 'a sample aligned from read-2 files only is listed');
+check(!$w_checks{'PROJW.41 read2_only'}, 'its read-1 partner is not');
+check($w_checks{'PROJW.43 read1_and_read2_mixed'}, 'read-1 and read-2 files aligned as single-end are listed');
+check(!$w_checks{'PROJW.44 read1_and_read2_mixed'}, 'a properly paired alignment is not listed');
+
 # ---- a two-part CATEGORY names only the lab: no "Lab Z (Lab Z)" title
 my $raw_z = "$dir/raw/PROJZ/FC";
 star_log(31, "$raw_z/SRR900.fastq.gz");

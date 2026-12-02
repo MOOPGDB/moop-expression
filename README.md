@@ -63,6 +63,10 @@ there, so pick it before the first publish.
   some of its cells are blank or pasted.
 - **Sheet columns used:** stage, tissue, condition, sex, time_point (→ `time`), treatment, biosample,
   bioproject, ACCESS (→ `access_level`) and the track files.
+- **Paired-end reads aligned one at a time:** a sample aligned from read-2 files only is listed as
+  `read2_only`, and one aligned from read-1 and read-2 files as single-end reads as
+  `read1_and_read2_mixed`. Count each library once: keep its R1 sample in `samples.tsv` and drop the R2
+  one. The Smith WH_Bell projects were aligned this way (2026-12-02).
 - **Groups:** a group comes from the name (`hox1a-sh2-1` → group `hox1a-sh2`, replicate 1). Check it; you
   set groups and display order by editing `samples.tsv`.
 

@@ -62,6 +62,9 @@ my %MASTER_KEY_ALIASES = (
 my %ACCESS_LEVELS = (PUBLIC => 1, COLLABORATOR => 1, IP_IN_RANGE => 1, ADMIN => 1);
 ## the sheet stops being a track list at this header (notes/EXPRESSION_COUNT_TABLES_PLAN.md)
 my $SHEET_END = qr/^#####\s*Combo Tracks/;
+## read 1 / read 2 of a paired-end library, by FASTQ name (Illumina _R1_/_R2_, SRA _1/_2)
+my $READ1_FILE = qr/(?:_R1_|_R1\.|_1\.f(?:ast)?q)/;
+my $READ2_FILE = qr/(?:_R2_|_R2\.|_2\.f(?:ast)?q)/;
 ## a run accession in a FASTQ name or a sheet cell
 my $RUN_ACCESSION = qr/^([SED]RR\d+)/;
 ## an RNA-seq library, by ENA library_strategy ("RNA-Seq") or sheet technique ("RNASeq",
@@ -182,6 +185,19 @@ sub name_sample {
     $runs{$1} = 1 if $base =~ $RUN_ACCESSION;
   }
   $sample->{aligned_fastq} = join(';', @basenames);
+  ## a paired-end library aligned one read at a time shows up as an R1 sample and an R2 sample of the
+  ## same library: counted as two "replicates" (Smith WH_Bell projects, found 2026-12-02)
+  my ($read1, $read2) = (0, 0);
+  foreach my $base (@basenames) {
+    if ($base =~ $READ2_FILE) { $read2++; } elsif ($base =~ $READ1_FILE) { $read1++; }
+  }
+  if ($read2 && !$read1) {
+    push @$review, [$id, 'read2_only', $sample->{aligned_fastq}, '',
+                    'aligned from read-2 files only: the mate of another sample of the same library? Count each library once'];
+  } elsif ($read2 && $read1 && !$sample->{paired}) {
+    push @$review, [$id, 'read1_and_read2_mixed', $sample->{aligned_fastq}, '',
+                    'aligned from read-1 and read-2 files as single-end reads'];
+  }
   $sample->{run_accession} = join(';', sort keys %runs);
   my $row = $sheet->{rows}{$n};
   push @$review, [$id, 'no_sheet_row', '', '', 'no sheet track for this sample'] if %{ $sheet->{rows} } && !$row;
@@ -305,31 +321,37 @@ sub star_samples {
   foreach my $n (sort { $a <=> $b } @numbers) {
     my $log = "$dir/$n/$n.Log.out";
     next unless -f $log;
-    my @files = read_files_in($log);
+    my $paired = 0;
+    my @files = read_files_in($log, \$paired);
     die "$log: no readFilesIn line\n" unless @files;
     my $in_project = 0;
     foreach my $file (@files) {
       $in_project = 1 if index($file, "/$project/") >= 0;
     }
-    push @samples, { n => $n, files => \@files } if $in_project;
+    push @samples, { n => $n, files => \@files, paired => $paired } if $in_project;
   }
   return @samples;
 }
 
 ## The FASTQs STAR read, from the "readFilesIn ... ~RE-DEFINED" line (mates are space-separated,
 ## lanes comma-separated).
+## In list context the files; also sets $$paired_ref when given.
 sub read_files_in {
-  my ($log) = @_;
+  my ($log, $paired_ref) = @_;
   open my $fh, '<', $log or die "Cannot read $log: $!\n";
   my @files;
+  my $paired = 0;
   while (my $line = <$fh>) {
     next unless $line =~ /^readFilesIn\s+(.+?)\s+~RE-DEFINED/;
-    foreach my $file (split /[,\s]+/, $1) {
+    my $lists = $1;
+    $paired = ($lists =~ /\S\s+\S/) ? 1 : 0;   # mates are two space-separated lists
+    foreach my $file (split /[,\s]+/, $lists) {
       push @files, $file if $file ne '';
     }
     last;
   }
   close $fh;
+  $$paired_ref = $paired if $paired_ref;
   return @files;
 }
 
