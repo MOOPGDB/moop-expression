@@ -131,6 +131,12 @@ for name in "${NAMES[@]}"; do
   gs_dir=$MOOP_DATA/$organism/$assembly/$gene_set
   [ -d "$gs_dir" ] || { log "FAIL  $exp — no gene set build folder $gs_dir"; FAILED+=("$exp"); continue; }
   bundle=$gs_dir/expression/$exp
+  ## '-' = the gene set's own genes.gtf in the build folder (built from its genes.gff), so the counts are
+  ## on exactly the gene models MOOP loaded
+  if [ -z "${gtf:-}" ] || [ "$gtf" = - ]; then
+    gtf=$gs_dir/genes.gtf
+  fi
+  [ -s "$gtf" ] || { log "FAIL  $exp — no GTF at $gtf"; FAILED+=("$exp"); continue; }
   log "==== $exp  ($organism $assembly $gene_set, project $project)"
 
   draft=(perl "$HERE/draft_expression_metadata.pl" --project "$project" --alignments "$alignments" --out "$bundle")

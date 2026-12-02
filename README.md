@@ -68,6 +68,9 @@ there, so pick it before the first publish.
 
 ## How counting works (count_expression.pl)
 
+- **Annotation:** the gene set's own `genes.gtf` in the build folder (`gtf` = `-` in `experiments.tsv`), so
+  the counts use exactly the gene models MOOP loaded. For Nvec NV2 its exons are identical to
+  `NV2g.20240221.gtf` (191,152 exon/gene positions, checked 2026-12-02).
 - **Command:** `featureCounts -t exon -g gene_id`. Reads that map to several places or overlap several
   genes are not counted, as with htseq-count's defaults.
 - **Strand, decided per sample:** every sample is counted unstranded, forward and reverse. The sample is

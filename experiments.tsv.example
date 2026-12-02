@@ -5,10 +5,11 @@
 #               (<assembly> as the build folder names it: the genome accession)
 #   project     the id in the FASTQ paths STAR read (MOLNG-1180, PRJNA189768): picks the samples
 #   alignments  STAR output, one folder per sample: <dir>/<N>/<N>.Log.out + <N>.Aligned.sortedByCoord.out.bam
-#   gtf         the annotation to count on; its gene_id must be the gene set's gene ids (NV2g...1)
+#   gtf         - (default): the gene set's genes.gtf in MOOP_DATA, i.e. the gene models MOOP loaded;
+#               or a GTF file whose gene_id values are the gene set's gene ids (NV2g...1)
 #   sheet       the track sheet: a Google Sheets URL (downloaded each run) or a TSV file
 #   master      MASTER_DATA_DESCRIPTION.txt, or -
 #   names       sheet (default: the curated sheet's names; a label shift stops the run) or core
 #   strand      auto (default: decided per sample from the counts) or 0/1/2 (featureCounts -s)
 experiment	organism	assembly	gene_set	project	alignments	gtf	sheet	master	names	strand
-Nvec_sexed_adults_MOLNG-1180	Nematostella_vectensis	GCA_033964005.1	NV2	MOLNG-1180	/path/to/star_alignments/alignments	/path/to/NV2g.20240221.gtf	https://docs.google.com/spreadsheets/d/<sheet id>/edit?gid=<gid>	/path/to/star_alignments/MASTER_DATA_DESCRIPTION.txt	sheet	auto
+Nvec_sexed_adults_MOLNG-1180	Nematostella_vectensis	GCA_033964005.1	NV2	MOLNG-1180	/path/to/star_alignments/alignments	-	https://docs.google.com/spreadsheets/d/<sheet id>/edit?gid=<gid>	-	sheet	auto
