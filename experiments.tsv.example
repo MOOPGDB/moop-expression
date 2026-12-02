@@ -1,14 +1,16 @@
-# One row per expression bundle (tab-separated; '-' = none). Read by make_bundle.sh.
+# One row per expression bundle (tab-separated). '-' in a column = that column's default, described below. Read by make_bundle.sh.
 #   experiment  the bundle's folder name: letters, digits, _ . - only. It is an identifier on the site --
 #               once published, never rename it (notes/EXPRESSION_BUNDLE_SPEC.md)
 #   organism assembly gene_set   MOOP's names; the bundle goes to MOOP_DATA/<organism>/<assembly>/<gene_set>/expression/
 #               (<assembly> as the build folder names it: the genome accession)
 #   project     the id in the FASTQ paths STAR read (MOLNG-1180, PRJNA189768): picks the samples
 #   alignments  STAR output, one folder per sample: <dir>/<N>/<N>.Log.out + <N>.Aligned.sortedByCoord.out.bam
-#   gtf         - (default): the gene set's genes.gtf in MOOP_DATA, i.e. the gene models MOOP loaded;
-#               or a GTF file whose gene_id values are the gene set's gene ids (NV2g...1)
+#   gtf         -  = use $MOOP_DATA/<organism>/<assembly>/<gene_set>/genes.gtf (the gene models MOOP loaded;
+#                    the build makes it from genes.gff). Recommended: no path to keep up to date.
+#               or the path of another GTF whose gene_id values are the gene set's gene ids (NV2g...1)
 #   sheet       the track sheet: a Google Sheets URL (downloaded each run) or a TSV file
-#   master      MASTER_DATA_DESCRIPTION.txt, or -
+#   master      -  = none (the sheet and the core's Sample_Report.csv cover it), or a MASTER_DATA_DESCRIPTION.txt
+#                    to fill experiment text the sheet leaves empty
 #   names       sheet (default: the curated sheet's names; a label shift stops the run) or core
 #   strand      auto (default: decided per sample from the counts) or 0/1/2 (featureCounts -s)
 experiment	organism	assembly	gene_set	project	alignments	gtf	sheet	master	names	strand

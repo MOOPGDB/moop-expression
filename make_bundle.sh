@@ -10,6 +10,10 @@
 ##   --recount     count again even when featureCounts output for the same samples, GTF and settings exists
 ##   --conf <file> the settings file (below)
 ##
+## experiments.tsv: one row per experiment (columns described at the top of experiments.tsv.example).
+## '-' in a column means its default: gtf - = $MOOP_DATA/<organism>/<assembly>/<gene_set>/genes.gtf,
+## sheet/master - = none, names - = sheet, strand - = auto.
+##
 ## Per experiment:
 ##   1. draft_expression_metadata.pl -> samples.tsv + experiment.json (only if absent: they are edited by
 ##      hand), review.tsv (always). A label shift in the sheet stops that experiment here.
