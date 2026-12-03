@@ -21,6 +21,7 @@
 ##   1. draft_expression_metadata.pl -> samples.tsv + experiment.json (only if absent: they are edited by
 ##      hand), review.tsv (always). A label shift in the sheet stops that experiment here.
 ##   2. count_expression.pl -> counts.tsv, tpm.tsv, qc.tsv, provenance.json (strand decided per sample).
+##   3. check_expression_bundle.pl -> the site's rules (ids are genes of the gene set, samples = columns, ...).
 ## Bundles go to $MOOP_DATA/<organism>/<assembly>/<gene_set>/expression/<experiment>/, where copy2moop
 ## finds them. Edit samples.tsv (groups, display order, dropped samples) and rerun: the counts are
 ## reused, so a rerun after an edit takes seconds.
@@ -180,6 +181,9 @@ for name in "${NAMES[@]}"; do
            --work "$COUNTS_WORK/$organism/$assembly/$gene_set/$exp" --threads "$THREADS" "${RECOUNT[@]}")
     [ -n "${strand:-}" ] && [ "$strand" != - ] && count+=(--strand "$strand")
     "${count[@]}" || { log "FAIL  $exp — counting failed (above)"; FAILED+=("$exp"); continue; }
+    ## the site's rules (what copy2moop will also check before sending)
+    perl "$HERE/check_expression_bundle.pl" "$bundle" \
+      || { log "FAIL  $exp — the bundle checker found errors (above); copy2moop will not send it"; FAILED+=("$exp"); continue; }
   fi
   n_review=$(( $(wc -l < "$bundle/review.tsv") - 1 ))
   log "OK    $exp — $bundle  (review.tsv: $n_review line(s) to look at)"
