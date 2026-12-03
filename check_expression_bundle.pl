@@ -165,14 +165,14 @@ sub check_bundle {
     $counts = read_matrix("$bundle/counts.tsv", 'counts.tsv', $error, $warning, $genes, 0);
   }
 
-  ## TPM column sums and count/TPM agreement (rule 22), when the unit is TPM
-  if ($tpm && $unit eq 'TPM') {
+  ## column sums and count/value agreement (rule 22), when the unit sums to a million per sample (TPM, CPM)
+  if ($tpm && ($unit eq 'TPM' || $unit eq 'CPM')) {
     my @bad_sums;
     foreach my $index (0 .. $#{ $tpm->{samples} }) {
       my $sum = $tpm->{sums}[$index];
       push @bad_sums, sprintf('%s %.0f', $tpm->{samples}[$index], $sum) if abs($sum - 1e6) > 1e3;
     }
-    $warning->('22: TPM column sum not ~1,000,000 (+-0.1%): ', examples(\@bad_sums)) if @bad_sums;
+    $warning->("22: $unit column sum not ~1,000,000 (+-0.1%): ", examples(\@bad_sums)) if @bad_sums;
     if ($counts) {
       check_counts_vs_tpm($counts, $tpm, $warning);
     }

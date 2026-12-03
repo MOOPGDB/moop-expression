@@ -18,8 +18,12 @@
 #
 # The contract is notes/EXPRESSION_BUNDLE_SPEC.md. Writes into --bundle:
 #   counts.tsv       raw counts, gene x sample, genes in byte order
-#   tpm.tsv          TPM from counts and exon-union gene length (featureCounts' Length column is the
-#                    union of a gene's exons, the spec's length), 3 decimals; NA where length is 0
+#   tpm.tsv          values in the bundle's unit (experiment.json "unit"; absent = TPM), 3 decimals:
+#                      TPM  from counts and exon-union gene length (featureCounts' Length column is the
+#                           union of a gene's exons, the spec's length); NA where length is 0
+#                      CPM  count / the sample's total gene count x 1e6, no length. For 3'-end libraries
+#                           (3' Tag-Seq, QuantSeq, 10x pseudobulk): one read per molecule, whatever the
+#                           gene's length, so dividing by length would rank long genes far too low.
 #   qc.tsv           per sample: strand chosen, reads assigned, % assigned under each strand
 #                    setting, and featureCounts' Unassigned_* counters for the chosen one
 #   provenance.json  how it was made. A "notes" value already there is kept (hand-written notes,
@@ -55,6 +59,8 @@ my %STRAND_NAME = (0 => 'unstranded', 1 => 'forward', 2 => 'reverse');
 ## auto strand rule (see the header)
 my $STRANDED_RATIO   = 3;
 my $UNSTRANDED_RATIO = 1.5;
+## units tpm.tsv can hold (experiment.json "unit"; absent = TPM)
+my %UNITS = (TPM => 1, CPM => 1);
 ## a sample whose chosen setting assigns less than this share of its reads is flagged in qc.tsv
 my $LOW_ASSIGNMENT = 0.10;
 ## featureCounts settings that every count uses; part of the reuse check
@@ -73,6 +79,11 @@ sub main {
   $bundle =~ s{/+$}{};
   my $experiment = basename($bundle);
   my $work = $opt{work};
+
+  ## the unit is the bundle's own (the site reads the same field), decided before any counting
+  my $experiment_json = read_json_if_present("$bundle/experiment.json");
+  my $unit = $experiment_json->{unit} // 'TPM';
+  die "$bundle/experiment.json: unit '$unit' cannot be computed from counts (TPM or CPM)\n" unless $UNITS{$unit};
 
   my @samples = read_samples("$bundle/samples.tsv", $opt{alignments});
   make_path($work) unless -d $work;
@@ -112,7 +123,7 @@ sub main {
       }
     }
     my $summary = $fc{ $sample->{strand} }{summary}{ $sample->{bam} };
-    die "$sample->{id}: no read was assigned to a gene; cannot compute TPM\n" unless $summary->{Assigned};
+    die "$sample->{id}: no read was assigned to a gene; cannot compute $unit\n" unless $summary->{Assigned};
     $chosen_count{ $sample->{strand} }++;
   }
   if (@problems) {
@@ -127,12 +138,17 @@ sub main {
   }
   my $counts_text = join("\t", 'gene_id', @ids) . "\n";
   my $tpm_text    = $counts_text;
+  ## per-sample denominator: TPM sums count/length over genes with a length; CPM sums the counts
   my %rate_total;
   foreach my $sample (@samples) {
     my $counts = $fc{ $sample->{strand} }{counts}{ $sample->{bam} };
     my $total = 0;
     foreach my $gene (@genes) {
-      $total += $counts->{$gene} / $lengths->{$gene} if $lengths->{$gene} > 0;
+      if ($unit eq 'CPM') {
+        $total += $counts->{$gene};
+      } elsif ($lengths->{$gene} > 0) {
+        $total += $counts->{$gene} / $lengths->{$gene};
+      }
     }
     $rate_total{ $sample->{id} } = $total;
   }
@@ -144,9 +160,13 @@ sub main {
     foreach my $sample (@samples) {
       my $count = $fc{ $sample->{strand} }{counts}{ $sample->{bam} }{$gene};
       push @count_cells, $count;
-      push @tpm_cells, $length > 0
-        ? sprintf('%.3f', $count / $length / $rate_total{ $sample->{id} } * 1e6)
-        : 'NA';
+      if ($unit eq 'CPM') {
+        push @tpm_cells, sprintf('%.3f', $count / $rate_total{ $sample->{id} } * 1e6);
+      } else {
+        push @tpm_cells, $length > 0
+          ? sprintf('%.3f', $count / $length / $rate_total{ $sample->{id} } * 1e6)
+          : 'NA';
+      }
     }
     $counts_text .= join("\t", $gene, @count_cells) . "\n";
     $tpm_text    .= join("\t", $gene, @tpm_cells) . "\n";
@@ -202,7 +222,7 @@ sub main {
                            ? "auto per sample: stranded when forward/reverse assignment differ >= ${STRANDED_RATIO}x, "
                              . "unstranded within ${UNSTRANDED_RATIO}x (qc.tsv has the shares)"
                            : "given: -s $opt{strand} for every sample",
-    tpm                 => 'counts / exon-union gene length (featureCounts Length), scaled to 1e6 per sample',
+    unit                => $unit,
     samples             => scalar(@samples),
     genes               => scalar(@genes),
     genes_without_length => $no_length,
@@ -210,6 +230,11 @@ sub main {
     run_date            => strftime('%Y-%m-%d', localtime),
     script              => 'count_expression.pl',
   };
+  if ($unit eq 'CPM') {
+    $provenance->{cpm} = "counts / the sample's total gene count, x 1e6 (no gene length: one read per molecule in a 3'-end library)";
+  } else {
+    $provenance->{tpm} = 'counts / exon-union gene length (featureCounts Length), scaled to 1e6 per sample';
+  }
   $provenance->{notes} = $old->{notes} if defined $old->{notes};
   my $json = JSON::PP->new->canonical->pretty;
 

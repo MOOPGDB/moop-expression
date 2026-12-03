@@ -11,3 +11,4 @@ reproduced. They are not a general tool: paths are hard-coded to where they ran.
 | `davies_2017_download.sh`, `davies_2017_runs.tsv` | Smed Davies 2017 (PRJNA324545): reads from NCBI SRA, read counts checked | `dev/smr_dev/moop/SRA_downloads/Schmidtea_mediterranea/PRJNA324545_Davies_2017_embryogenesis/` |
 | `salmon_quant.sbatch` | Smed Davies 2017: salmon quant per run | `dev/smr_dev/expression_v2/davies_2017/` |
 | `davies_2017_build_bundle.py` | Smed Davies 2017: salmon output -> bundle (counts, TPM, qc, samples + run_accession) + label check vs GEO | `dev/smr_dev/expression_v2/davies_2017/` |
+| `realign_reitzel_tagseq.sbatch`, `reitzel_tagseq_libraries.tsv` | Nvec Reitzel Lab 3' Tag-Seq (PRJNA546501, PRJNA548291, PRJNA601911; 298 samples): cutadapt trim (leader+GGG, poly-A, adapter), STAR single-end | `dev/smr_dev/expression_v2/realign/` |

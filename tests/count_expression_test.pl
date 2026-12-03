@@ -243,5 +243,28 @@ write_file("$bundle_m/samples.tsv", "sample_id\tgroup\tbam\nM.7\tr\t$dir/bams/PA
 my ($status_m, $output_m) = run_count($bundle_m);
 check($status_m != 0 && $output_m =~ /mixes single-end and paired-end/, 'a bundle mixing single- and paired-end BAMs stops', $output_m);
 
+# ---- unit CPM (experiment.json "unit": "CPM", e.g. 3' Tag-Seq): count / sample total x 1e6, no gene length
+my $bundle_c = "$dir/bundles/CPM";
+write_file("$bundle_c/samples.tsv", "sample_id\tgroup\tbam\nC.1\ta\t$dir/bams/KIND_rev1.bam\n");
+write_file("$bundle_c/experiment.json", encode_json({ label => 'x', unit => 'CPM' }));
+my ($status_c, $output_c) = run_count($bundle_c);
+check($status_c == 0, 'a CPM bundle is counted', $output_c);
+my (undef, $cpm) = read_tsv("$bundle_c/tpm.tsv");
+check(($cpm->{G2}{'C.1'} // '') eq '666666.667' && ($cpm->{G1}{'C.1'} // '') eq '333333.333',
+      'CPM = count / sample total x 1e6, not divided by length', ($cpm->{G2}{'C.1'} // '') . ' / ' . ($cpm->{G1}{'C.1'} // ''));
+check(($cpm->{G0}{'C.1'} // '') eq '0.000', 'CPM needs no length: a gene with no exons is 0, not NA', $cpm->{G0}{'C.1'} // '');
+my $prov_c = -s "$bundle_c/provenance.json" ? decode_json(read_file("$bundle_c/provenance.json")) : {};
+check(($prov_c->{unit} // '') eq 'CPM' && ($prov_c->{cpm} // '') =~ /no gene length/ && !exists $prov_c->{tpm},
+      'provenance says CPM and how', ($prov_c->{unit} // '') . ' / ' . ($prov_c->{cpm} // ''));
+check(($provenance->{unit} // '') eq 'TPM', 'no unit in experiment.json = TPM', $provenance->{unit} // '');
+check(decode_json(read_file("$bundle_c/experiment.json"))->{unit} eq 'CPM', 'experiment.json is not touched');
+
+## a unit the script cannot compute stops before anything is written
+my $bundle_u = "$dir/bundles/RPKM";
+write_file("$bundle_u/samples.tsv", "sample_id\tgroup\tbam\nU.1\ta\t$dir/bams/KIND_rev1.bam\n");
+write_file("$bundle_u/experiment.json", encode_json({ label => 'x', unit => 'RPKM' }));
+my ($status_u, $output_u) = run_count($bundle_u);
+check($status_u != 0 && $output_u =~ /unit 'RPKM'/ && !-e "$bundle_u/counts.tsv", 'an unknown unit stops the run', $output_u);
+
 print "$passed passed, $failed failed\n";
 exit($failed ? 1 : 0);

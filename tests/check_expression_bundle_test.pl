@@ -114,6 +114,13 @@ check($output =~ /WARNING 22: count and TPM disagree on zero: G3\/S2 count 7 tpm
 ($status, $output) = run_check(make_bundle('w22c', 'counts.tsv' => "gene_id\tS1\tS2\nG1\t0\t5\nG2\t10\t15\nG3\t0\t0\n"));
 check($output =~ /WARNING 22: count and TPM disagree on zero: G1\/S1 count 0 tpm 500000/, 'count 0 with TPM > 0 is listed', $output);
 
+## rule 22 applies to CPM too (counts / sample total x 1e6 also sums to a million)
+($status, $output) = run_check(make_bundle('w22cpm', 'experiment.json' => qq({"label": "T", "unit": "CPM", "access_level": "PUBLIC"}\n),
+  'tpm.tsv' => "gene_id\tS1\tS2\nG1\t5\t250000\nG2\t5\t750000\nG3\t0\t0\n"));
+check($output =~ /WARNING 22: CPM column sum/, 'a CPM column not summing to a million is a rule 22 warning', $output);
+($status, $output) = run_check(make_bundle('cpmok', 'experiment.json' => qq({"label": "T", "unit": "CPM", "access_level": "PUBLIC"}\n)));
+check($status == 0 && $output !~ /WARNING/, 'a good CPM bundle passes', $output);
+
 ## --gene-set: every bundle; exit 1 when any has an error
 ($status, $output) = run_check("--gene-set $gs");
 check($status == 1 && $output =~ /bundle\(s\): \d+ with errors/, '--gene-set checks every bundle and exits 1 on errors', $output);

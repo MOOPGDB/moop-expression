@@ -98,6 +98,10 @@ there, so pick it before the first publish.
   BAMs stops. `provenance.json` gives `library_layout`.
 - **TPM:** count ÷ the gene's exon-union length (featureCounts' `Length` column), scaled to 1,000,000 per
   sample. A gene with no length gets `NA`.
+- **CPM** when the bundle's `experiment.json` says `"unit": "CPM"`: count ÷ the sample's total gene count ×
+  1,000,000, no length. Use it for 3'-end libraries (3' Tag-Seq, QuantSeq): one read per molecule whatever the
+  gene's length, so dividing by length would be wrong. Set the unit in `experiment.json` before counting; any
+  unit other than TPM or CPM stops the script. Still written to `tpm.tsv`; `provenance.json` gives `unit`.
 - **Experiment title:** the last part of the sheet's CATEGORY plus its `source` lab, e.g. "Alpha-amanitin
   time course (Bazzini Lab)". The sheet comes first and `MASTER_DATA_DESCRIPTION.txt` only fills gaps,
   because some master blocks are stale. MOLNG-1901's block, for example, describes adult tissues.
