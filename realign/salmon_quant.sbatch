@@ -1,0 +1,47 @@
+#!/usr/bin/bash
+## Davies et al. 2017 Smed embryogenesis (PRJNA324545): salmon quant of each of the 40 single-end runs against the
+## 36,035 smed_20140614 transcripts. Methods: moop-pipeline/notes/EXPRESSION_METHODS.md.
+##
+##   sbatch salmon_quant.sbatch          one array task per run (runs.tsv line); finished runs are skipped
+##
+## Index (built 2026-12-02 in-session, salmon 2.5.1):
+##   transcripts.fa = smed_20140614/transcript.nt.fa with headers cut to the id (SMED30015584); md5s in transcripts.md5
+##   salmon index -t transcripts.fa -i salmon_index_k25 -k 25 -p 4      (k 25: reads are 50/51 bp; no duplicates)
+## Quant: -l A (salmon decides the library type and reports it in lib_format_counts.json), selective alignment
+## (salmon's default), single-end, no bias models.
+## Output: quant/<sample_id>/ (quant.sf, lib_format_counts.json, aux_info/meta_info.json, logs/).
+#SBATCH --job-name=Claude_smr_davies_salmon
+#SBATCH --array=1-40%10
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=16G
+#SBATCH --time=4:00:00
+#SBATCH --output=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/davies_2017/logs/salmon_%A_%a.log
+set -euo pipefail
+
+WORK=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/davies_2017
+READS=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/SRA_downloads/Schmidtea_mediterranea/PRJNA324545_Davies_2017_embryogenesis
+THREADS=${SLURM_CPUS_PER_TASK:-8}
+
+line=$(tail -n +2 "$READS/runs.tsv" | sed -n "${SLURM_ARRAY_TASK_ID}p")
+[ -n "$line" ] || { echo "no run line ${SLURM_ARRAY_TASK_ID}" >&2; exit 1; }
+sample=$(cut -f1 <<<"$line")
+srr=$(cut -f6 <<<"$line")
+fastq=$READS/fastq/$srr.fastq.gz
+[ -s "$fastq" ] && [ -s "$READS/fastq/$srr.ok" ] || { echo "$sample $srr: reads not downloaded/checked yet" >&2; exit 1; }
+
+out=$WORK/quant/$sample
+if [ -s "$out/quant.sf" ] && [ -s "$out/lib_format_counts.json" ]; then
+  echo "$sample $srr: done earlier, skipped"
+  exit 0
+fi
+rm -rf "$out"
+mkdir -p "$out"
+
+source /etc/profile.d/modules.sh
+module load salmon/2.5.1
+echo "[$(date '+%F %T')] $sample $srr on $(hostname): $(salmon --version 2>&1 | tail -1)"
+salmon quant -i "$WORK/salmon_index_k25" -l A -r "$fastq" -p "$THREADS" -o "$out"
+echo "$srr" > "$out/run_accession"
+grep -hE '"(expected_format|compatible_fragment_ratio|num_assigned_fragments)"' "$out/lib_format_counts.json" || true
+grep -hE '"(num_processed|num_mapped|percent_mapped)"' "$out/aux_info/meta_info.json" || true
+echo "[$(date '+%F %T')] $sample done"
