@@ -20,6 +20,14 @@ folder outside it, like `OMA_v2/` and `orthofinder_v2/`. The same folder holds t
 folder gets only the finished bundles. **All data paths live in those two files, never in the
 scripts**, so when the data moves you edit only those two files.
 
+## Two routes
+
+These scripts are **route A**: reads aligned to a genome with STAR, counted per gene with featureCounts (the
+BAMs are also the JBrowse tracks). **Route B** is salmon against a set of transcripts, for gene sets whose
+reference is a transcriptome or when only explorer values are wanted (first used for Smed Davies 2017; scripts
+in `realign/`). Both make the same bundle files and pass the same checker. When to use which, and exactly how
+each was run: `notes/EXPRESSION_METHODS.md`.
+
 ## Setup
 
 ```bash
