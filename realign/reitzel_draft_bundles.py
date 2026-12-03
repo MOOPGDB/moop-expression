@@ -18,7 +18,7 @@ PMC7222589). Lights on 07:00 = ZT0, lights off 19:00 = ZT12.
   PRJNA601911 in situ (Great Sippewissett Marsh, June 2018): hourly 08:00 to 17:00, time point k = (7 + k):00;
       single animals and pooled samples at each hour.
 `time` is written in hours (ZT hours for the lab studies, hour of the day for the field study) so the site
-reads it; `treatment` names the series.
+reads it; `treatment` names the series (the field study's single animal / pooled is in `sample_type`).
 """
 import json
 import os
@@ -31,7 +31,7 @@ RUN_TABLES = '/n/sci/SCI-003939-SBNVEC/SRA/nvec/Leach_2019/GPL23802'
 GENE_SET = ('/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/build_and_load_db/v2/data/'
             'Nematostella_vectensis/GCA_033964005.1/NV2')
 
-COLUMNS = ['sample_id', 'group', 'replicate', 'stage', 'tissue', 'condition', 'time', 'treatment',
+COLUMNS = ['sample_id', 'group', 'replicate', 'stage', 'tissue', 'condition', 'time', 'treatment', 'sample_type',
            'biosample', 'run_accession', 'gsm', 'bam']
 
 
@@ -79,7 +79,8 @@ def in_situ(row):
     point = int(row['timepoint'])
     hour = 7 + point
     kind = 'single animal' if row['sample_type'] == 'individual' else 'pooled'
-    return f'{hour:02d}:00 {kind}', '', kind, f'{hour}h', kind, (kind != 'single animal', hour)
+    ## single animal / pooled is a sample type, not a condition or treatment (Sofia 12-03): only in sample_type
+    return f'{hour:02d}:00 {kind}', '', '', f'{hour}h', '', (kind != 'single animal', hour), kind
 
 
 PROJECTS = {
@@ -141,11 +142,11 @@ def main():
             bam = os.path.join(REALIGN, 'out', project, biosample, f'{biosample}.Aligned.sortedByCoord.out.bam')
             assert os.path.isfile(bam), bam
             row = table[biosample]
-            group, letter, condition, time, series, order = spec['sample'](row)
+            group, letter, condition, time, series, order, *rest = spec['sample'](row)
             samples.append({
                 'sample_id': f'{project}.{biosample}', 'group': group, 'replicate': letter, 'stage': 'adult',
                 'tissue': 'whole animal', 'condition': condition, 'time': time, 'treatment': series,
-                'biosample': biosample, 'run_accession': ';'.join(runs[biosample]), 'gsm': row['Sample Name'],
+                'sample_type': rest[0] if rest else '', 'biosample': biosample, 'run_accession': ';'.join(runs[biosample]), 'gsm': row['Sample Name'],
                 'bam': bam, '_order': order,
             })
         samples.sort(key=lambda s: (s['_order'], s['replicate'], s['biosample']))
