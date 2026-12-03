@@ -12,5 +12,6 @@ reproduced. They are not a general tool: paths are hard-coded to where they ran.
 | `salmon_quant.sbatch` | Smed Davies 2017: salmon quant per run | `dev/smr_dev/expression_v2/davies_2017/` |
 | `davies_2017_build_bundle.py` | Smed Davies 2017: salmon output -> bundle (counts, TPM, qc, samples + run_accession) + label check vs GEO | `dev/smr_dev/expression_v2/davies_2017/` |
 | `realign_reitzel_tagseq.sbatch`, `reitzel_tagseq_libraries.tsv` | Nvec Reitzel Lab 3' Tag-Seq (PRJNA546501, PRJNA548291, PRJNA601911; 298 samples): cutadapt trim (leader+GGG, poly-A, adapter), STAR single-end | `dev/smr_dev/expression_v2/realign/` |
+| `reitzel_draft_bundles.py`, `reitzel_count.sbatch` | Draft the 3 Reitzel CPM bundles (groups, ZT times, series) and count + check them (copies of `draft_reitzel_tagseq.py` / `count_reitzel_tagseq.sbatch`) | `dev/smr_dev/expression_v2/` |
 | `group_yanai_hourly.py` | Nvec Yanai PRJNA287810: BioSample minutes -> hourly groups in samples.tsv | bundle in the NV2 build folder |
 | `draft_gibson_named_folders.py`, `count_gibson_named_folders.sbatch` | Nvec Gibson MOLNG-2707 + MOLNG-3006 (named STAR folders): draft samples.tsv/experiment.json from the sheet, then count + check | same |
