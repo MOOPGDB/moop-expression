@@ -17,7 +17,8 @@ PMC7222589). Lights on 07:00 = ZT0, lights off 19:00 = ZT12.
   PRJNA548291 light colour: every 4 h over 24 h starting at ZT2 (stated): time point k = ZT 2 + 4(k-1).
   PRJNA601911 in situ (Great Sippewissett Marsh, June 2018): hourly 08:00 to 17:00, time point k = (7 + k):00;
       single animals and pooled samples at each hour.
-`time` is written in hours (ZT hours for the lab studies, hour of the day for the field study) so the site
+Group names are then rewritten to clock times by reitzel_clock_names.py (Sofia 12-03: "light:dark day 1 09:00",
+"red light 09:00"; the ZT goes to a `zt` column). `time` is written in hours (ZT hours for the lab studies, hour of the day for the field study) so the site
 reads it; `treatment` names the series (the field study's single animal / pooled is in `sample_type`).
 """
 import json
@@ -89,8 +90,8 @@ PROJECTS = {
         'label': 'Light removal, 3 days (Reitzel Lab)',
         'summary': ("Single adults sampled every 4 hours for 3 days (17 time points, 4 animals each) after a month in "
                     "12h light:12h dark or in constant dark; the light:dark animals had the light removed after the "
-                    "first 24 hours. Sequenced from the 3' end (3' Tag-Seq); values in CPM. ZT = hours after lights "
-                    "on (07:00) on day 1."),
+                    "first 24 hours. Sequenced from the 3' end (3' Tag-Seq); values in CPM. Times are clock times in "
+                    "the lab (lights on 07:00, off 19:00)."),
         'citation': ('Leach WB, Reitzel AM (2019) Transcriptional remodelling upon light removal in a model cnidarian: '
                      'losses and gains in gene expression. Mol Ecol 28:3413-3426. PMID 31264275'),
         'project_accession': 'PRJNA546501 (GEO GSE132202)',
@@ -101,7 +102,7 @@ PROJECTS = {
         'label': 'Light colour, 24 hours (Reitzel Lab)',
         'summary': ("Single adults kept a month in red, green or blue 12h light:12h dark, or in constant dark, then "
                     "sampled every 4 hours over 24 hours (6 time points, 4 animals each). Sequenced from the 3' end "
-                    "(3' Tag-Seq); values in CPM. ZT = hours after lights on (07:00)."),
+                    "(3' Tag-Seq); values in CPM. Times are clock times in the lab (lights on 07:00, off 19:00)."),
         'citation': ('Leach WB, Reitzel AM (2020) Decoupling behavioral and transcriptional responses to color in an '
                      'eyeless cnidarian. BMC Genomics 21:361. PMID 32410571'),
         'project_accession': 'PRJNA548291 (GEO GSE132526)',
