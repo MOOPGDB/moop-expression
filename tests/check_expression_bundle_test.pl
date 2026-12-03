@@ -121,6 +121,16 @@ check($output =~ /WARNING 22: CPM column sum/, 'a CPM column not summing to a mi
 ($status, $output) = run_check(make_bundle('cpmok', 'experiment.json' => qq({"label": "T", "unit": "CPM", "access_level": "PUBLIC"}\n)));
 check($status == 0 && $output !~ /WARNING/, 'a good CPM bundle passes', $output);
 
+## rule 24: a time course whose `time` the site cannot read (group/stage mention a time) -> bars, warn
+($status, $output) = run_check(make_bundle('w24', 'samples.tsv' => "sample_id\tgroup\treplicate\nS1\tgastrula (24hpf)\t1\nS2\tplanula (5dpf)\t1\n"));
+check($status == 0 && $output =~ /WARNING 24: .*time.* 2 sample/, 'rule 24: times in group names but no time column is a WARNING', $output);
+($status, $output) = run_check(make_bundle('w24b', 'samples.tsv' => "sample_id\tgroup\treplicate\ttime\nS1\tgastrula (24hpf)\t1\t24hpf\nS2\tplanula (5dpf)\t1\t5 days\n"));
+check($output !~ /WARNING 24/, 'rule 24: readable times (24hpf, 5 days) are fine', $output);
+($status, $output) = run_check(make_bundle('w24c', 'samples.tsv' => "sample_id\tgroup\treplicate\ttime\nS1\tgastrula (24hpf)\t1\t24\nS2\tadult female\t1\t\n"));
+check($output =~ /WARNING 24: .*1 sample.*S1/ && $output !~ /S2/, 'rule 24: a bare number is unreadable; an adult with no time is not flagged', $output);
+($status, $output) = run_check(make_bundle('w24d', 'samples.tsv' => "sample_id\tgroup\treplicate\ttime\nS1\tegg (-20min)\t1\t-20min\nS2\t0hpf\t1\t0min\n"));
+check($output !~ /WARNING 24/, 'rule 24: minutes and a minus sign are readable', $output);
+
 ## --gene-set: every bundle; exit 1 when any has an error
 ($status, $output) = run_check("--gene-set $gs");
 check($status == 1 && $output =~ /bundle\(s\): \d+ with errors/, '--gene-set checks every bundle and exits 1 on errors', $output);

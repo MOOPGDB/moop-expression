@@ -24,6 +24,11 @@ my $ACCESS_LEVELS = qr/^(?:PUBLIC|COLLABORATOR|IP_IN_RANGE|ADMIN)$/;
 my $UNIT_OK       = qr/^[A-Za-z][A-Za-z0-9 .\/-]{0,11}$/;
 my $VALUE_OK      = qr/^(?:|NA|(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)$/;
 my $EXAMPLES      = 5;
+## rule 24: a `time` cell the site reads (lib/expression_functions.php moop_expression_hours(), web note
+## notes/EXPRESSION_TIME_COLUMN_FROM_WEB_2026-12-03.md): a number then a unit, optional space, any case
+my $TIME_READABLE = qr/^\s*-?\d+(?:\.\d+)?\s*(?:hpf|h|hr|hrs|hours?|min|mins|minutes?|dpf|d|days?)\s*$/i;
+## ... and a group or stage that mentions a time (so the experiment looks like a time course)
+my $TIME_MENTION  = qr/\d+\s*(?:hpf|dpf|h|min)\b/i;
 
 main();
 
@@ -282,10 +287,12 @@ sub check_samples {
   }
   $header =~ s/\r?\n$//;
   my @head = split /\t/, $header, -1;
-  my ($id_col, $group_col);
+  my ($id_col, $group_col, $time_col, $stage_col);
   foreach my $index (0 .. $#head) {
     $id_col    = $index if lc $head[$index] eq 'sample_id';
     $group_col = $index if lc $head[$index] eq 'group';
+    $time_col  = $index if lc $head[$index] eq 'time';
+    $stage_col = $index if lc $head[$index] eq 'stage';
   }
   if (!defined $id_col || !defined $group_col) {
     $error->('5: samples.tsv header lacks ' . join(' and ', (defined $id_col ? () : 'sample_id'),
@@ -298,7 +305,7 @@ sub check_samples {
       $in_tpm{$sample} = 1;
     }
   }
-  my (%listed, @not_in_tpm, @twice, @no_group);
+  my (%listed, @not_in_tpm, @twice, @no_group, @time_unread);
   while (my $line = <$fh>) {
     $line =~ s/\r?\n$//;
     next if $line eq '';
@@ -307,6 +314,11 @@ sub check_samples {
     push @twice, $id if $listed{$id}++;
     push @not_in_tpm, $id if $tpm && !$in_tpm{$id};
     push @no_group, $id if ($cells[$group_col] // '') !~ /\S/;
+    ## rule 24: the group or stage names a time, but `time` is missing or not readable
+    my $mentions = ($cells[$group_col] // '') =~ $TIME_MENTION
+                   || (defined $stage_col && ($cells[$stage_col] // '') =~ $TIME_MENTION);
+    my $time = defined $time_col ? ($cells[$time_col] // '') : '';
+    push @time_unread, $id if $mentions && $time !~ $TIME_READABLE;
   }
   close $fh;
   $error->('6: samples.tsv names samples that are not tpm.tsv columns: ' . examples(\@not_in_tpm)) if @not_in_tpm;
@@ -319,6 +331,10 @@ sub check_samples {
     $error->('7: tpm.tsv columns not listed in samples.tsv: ' . examples(\@missing)) if @missing;
   }
   $warning->('18: samples with an empty group (shown under their own name): ' . examples(\@no_group)) if @no_group;
+  $warning->(sprintf("24: looks like a time course but `time` is %s for %d sample(s) -- the site will draw bars "
+                     . "(time = a number and a unit: 24hpf, 80min, 5 dpf): %s",
+                     defined $time_col ? 'missing/unreadable' : 'not a column', scalar(@time_unread), examples(\@time_unread)))
+    if @time_unread;
 }
 
 ## Part of rule 22: same samples and genes as tpm.tsv; a gene counted 0 has TPM 0, a counted gene TPM > 0.
