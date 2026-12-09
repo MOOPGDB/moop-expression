@@ -13,9 +13,40 @@ cp /path/to/moop-expression/experiments.tsv.example experiments.tsv     # one ro
 mkdir -p logs
 ```
 
+## expression.conf
+
+Paths and settings, `KEY=value` (bash). Only the first two usually need editing.
+
+| Key | What |
+|---|---|
+| `WORK` | the working folder |
+| `MOOP_DATA` | MOOP's build data folder; bundles are written here |
+| `EXPERIMENTS` | the experiment list (default `$WORK/experiments.tsv`) |
+| `SHEET_CACHE`, `COUNTS_WORK`, `LOG_DIR` | downloaded sheets, featureCounts output, Slurm logs (defaults under `$WORK`) |
+| `FEATURECOUNTS_MODULE`, `THREADS`, `SBATCH_*` | software module and job size |
+| `EXPRESSION_REPO`, `REALIGN_WORK`, ... | only for `realign/` scripts |
+
+## experiments.tsv
+
+One row per bundle, tab-separated. `-` = default.
+
+| Column | Example | What |
+|---|---|---|
+| `experiment` | `Gibson_hox_shRNA_knockdown` | the bundle's name; this is what you give `make_bundle.sh` as `<experiment>` |
+| `organism` `assembly` `gene_set` | `Nematostella_vectensis` `GCA_033964005.1` `NV2` | MOOP's names for the gene set |
+| `project` | `MOLNG-2127`, `PRJNA189768` | id in the FASTQ paths; picks the samples |
+| `alignments` | `/path/to/star_alignments` | STAR output, one folder per sample |
+| `gtf` | `-` | `-` = the gene set's own `genes.gtf` |
+| `sheet` | Google Sheets URL | the track sheet |
+| `master` | `-` | optional extra description file |
+| `names` | `sheet` | sample names from the sheet (or `core`) |
+| `strand` | `auto` | or `0`/`1`/`2` to force it |
+
+Experiment names: letters, digits, `_ . -`, no spaces. Fixed once published.
+
 ## Make a bundle
 
-Run from the working folder.
+Run from the working folder. `<experiment>` = a name from the `experiment` column of `experiments.tsv`.
 
 ```bash
 MB=/path/to/moop-expression/make_bundle.sh
