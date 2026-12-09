@@ -1,17 +1,18 @@
-# Realignment / re-quantification scripts (as run)
+# realign/: per-study scripts
 
-The scripts and input tables that produced re-processed expression data, kept so the methods can be
-reproduced and rerun. Every location comes from `expression.conf` (the `realign/` section of
-`expression.conf.example`), the same settings file `make_bundle.sh` uses; nothing is hard-coded.
+Scripts used to realign or re-quantify specific studies.
 
-- Run from the working folder that holds `expression.conf` (or set `EXPRESSION_CONF`). Slurm scripts write their
-  logs to `logs/` there, so submit them from that folder.
-- The library tables give read paths relative to a read folder from the settings (`NVEC_RAW`, `REITZEL_READS`);
-  absolute paths also work.
-- The scripts read their library tables from `REALIGN_WORK` (copy the table there), so a run's inputs stay with its
-  output.
+## Use
 
-The method and the reasons are in `METHODS.md`; each bundle's `provenance.json` records versions and parameters.
+1. Add the `realign/` settings to your `expression.conf` (see `expression.conf.example`).
+2. Copy the study's library table into `$REALIGN_WORK`. Read paths in it are relative to the read folder named in
+   the settings, or absolute.
+3. Run from the working folder (Slurm logs go to `logs/` there):
+
+```bash
+sbatch /path/to/moop-expression/realign/realign_smith_paired.sbatch
+python3 /path/to/moop-expression/realign/reitzel_draft_bundles.py
+```
 
 | File | What | Settings used |
 |---|---|---|
