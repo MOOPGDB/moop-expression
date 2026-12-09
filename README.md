@@ -2,6 +2,12 @@
 
 Makes MOOP expression bundles (counts + TPM/CPM per gene, one folder per experiment) from STAR alignments.
 
+## Requirements
+
+- A MOOP build data folder with the gene set already built. See the moop-pipeline repository (coming soon).
+- The reads already aligned with STAR. This does not run STAR; it reads STAR's output folder (`alignments` in
+  `experiments.tsv`). To align a study first, see `realign/`.
+
 ## Set up a working folder
 
 Settings and the experiment list live in a working folder, not in this repo.
@@ -34,7 +40,7 @@ One row per bundle, tab-separated. `-` = default.
 |---|---|---|
 | `experiment` | `Gibson_hox_shRNA_knockdown` | the bundle's name; this is what you give `make_bundle.sh` as `<experiment>` |
 | `organism` `assembly` `gene_set` | `Nematostella_vectensis` `GCA_033964005.1` `NV2` | MOOP's names for the gene set |
-| `project` | `MOLNG-2127`, `PRJNA189768` | id in the FASTQ paths; picks the samples |
+| `project` | `MOLNG-2127`, `PRJNA189768` | a project name to filter on, when the `alignments` folder holds more than one project (always required). A sample is kept when the path of its reads (as STAR recorded it) contains `/MOLNG-2127/`. Also finds the samples' tracks in the sheet (`MOLNG-2127.<N>`). |
 | `alignments` | `/path/to/star_alignments` | STAR output, one folder per sample |
 | `gtf` | `-` | `-` = the gene set's own `genes.gtf` |
 | `sheet` | Google Sheets URL | the track sheet |
