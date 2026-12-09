@@ -22,3 +22,18 @@ THREADS=8
 SBATCH_CPUS=8
 SBATCH_MEM=16G
 SBATCH_TIME=12:00:00
+
+# --- realign/ (per-study realignment scripts; only those scripts read these) ---
+# This checkout of moop-expression (the Slurm scripts run from a copy in Slurm's spool, so they cannot find it)
+EXPRESSION_REPO=/path/to/moop-expression
+# realign/ work folder: library tables, STAR output (out/<project>/<library>/)
+REALIGN_WORK=$WORK/realign
+# Nematostella STAR genome index (Nvec200 / NV2)
+NVEC_STAR_INDEX=/path/to/Nvec200
+# Read folders; the repo's library tables give read paths relative to these
+NVEC_RAW=/path/to/Nematostella_vectensis/raw_data          # libraries.tsv, interleaved_libraries.tsv
+REITZEL_READS=/path/to/SRA/nvec/Leach_2019/GPL23802        # reitzel_tagseq_libraries.tsv + <project>.SraRunTable.txt
+MOLNG=/path/to/MOLNG                                       # Gibson BAMs in named folders
+# Smed Davies 2017 (salmon route): reads (fastq/, runs.tsv) and work folder (quant/, salmon index, bundle/)
+DAVIES_READS=/path/to/SRA_downloads/Schmidtea_mediterranea/PRJNA324545_Davies_2017_embryogenesis
+DAVIES_WORK=$WORK/davies_2017

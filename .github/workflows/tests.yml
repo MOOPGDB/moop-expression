@@ -1,0 +1,20 @@
+name: tests
+on:
+  push:
+  pull_request:
+jobs:
+  perl-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Perl syntax
+        run: for f in *.pl tests/*.pl; do perl -c "$f"; done
+      - name: Shell syntax
+        run: for f in *.sh realign/*.sh realign/*.sbatch; do bash -n "$f"; done
+      - name: Python syntax
+        run: python3 -m py_compile realign/*.py
+      - name: Tests (made-up data)
+        run: |
+          perl tests/draft_expression_metadata_test.pl
+          perl tests/count_expression_test.pl
+          perl tests/check_expression_bundle_test.pl

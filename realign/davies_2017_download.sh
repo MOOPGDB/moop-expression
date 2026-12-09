@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 ## Download the Davies 2017 embryo RNA-seq reads (PRJNA324545, 40 single-end runs) from NCBI SRA
 ## and write fastq/<SRR>.fastq.gz.
-## runs.tsv lists each run (checked 2026-12-02 against moop-pipeline/notes/DAVIES_2017_SRA_RUNS_2026-12-02.tsv:
+## runs.tsv lists each run (checked 2026-12-02 against the GEO/SRA records, now davies_2017_runs.tsv:
 ## GSM and read count match for all 40).
 ##
 ##   bash download.sh            in a session (rerun after an interruption: finished runs are skipped)
@@ -14,10 +14,16 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=8G
 #SBATCH --time=24:00:00
-#SBATCH --output=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/SRA_downloads/Schmidtea_mediterranea/PRJNA324545_Davies_2017_embryogenesis/logs/download_%j.log
+#SBATCH --output=logs/davies_download_%j.log
+## Submit from the working folder (expression.conf, logs/ there).
 set -uo pipefail
 
-HERE=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/SRA_downloads/Schmidtea_mediterranea/PRJNA324545_Davies_2017_embryogenesis
+## Settings: expression.conf in the folder you submit from (or $EXPRESSION_CONF); see expression.conf.example
+EXPRESSION_CONF=${EXPRESSION_CONF:-${SLURM_SUBMIT_DIR:-$PWD}/expression.conf}
+[ -r "$EXPRESSION_CONF" ] || { echo "ERROR: no settings file $EXPRESSION_CONF (submit from the working folder or set EXPRESSION_CONF)" >&2; exit 1; }
+source "$EXPRESSION_CONF"
+: "${DAVIES_READS:?set DAVIES_READS in $EXPRESSION_CONF}"
+HERE=$DAVIES_READS
 PARALLEL=${PARALLEL:-3}
 cd "$HERE" || exit 1
 source /etc/profile.d/modules.sh

@@ -13,17 +13,33 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=40G
 #SBATCH --time=12:00:00
-#SBATCH --output=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/realign/logs/realign_interleaved_%A_%a.log
+#SBATCH --output=logs/realign_interleaved_%A_%a.log
+## Submit from the working folder (expression.conf, logs/ there).
 set -euo pipefail
 
-WORK=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/realign
-GENOME_DIR=/n/sci/SCI-003939-SBNVEC/genomes/Nvec200/
+## Settings: expression.conf in the folder you submit from (or $EXPRESSION_CONF); see expression.conf.example
+EXPRESSION_CONF=${EXPRESSION_CONF:-${SLURM_SUBMIT_DIR:-$PWD}/expression.conf}
+[ -r "$EXPRESSION_CONF" ] || { echo "ERROR: no settings file $EXPRESSION_CONF (submit from the working folder or set EXPRESSION_CONF)" >&2; exit 1; }
+source "$EXPRESSION_CONF"
+: "${REALIGN_WORK:?set REALIGN_WORK in $EXPRESSION_CONF}"
+: "${NVEC_STAR_INDEX:?set NVEC_STAR_INDEX in $EXPRESSION_CONF}"
+: "${NVEC_RAW:?set NVEC_RAW in $EXPRESSION_CONF}"
+## Table paths are relative to a read folder from the settings (the repo's tables) or absolute (older copies)
+under() {
+  local root=$1 list=$2 part out=()
+  IFS=',' read -r -a parts <<<"$list"
+  for part in "${parts[@]}"; do [[ $part == /* ]] || part=$root/$part; out+=("$part"); done
+  (IFS=','; echo "${out[*]}")
+}
+WORK=$REALIGN_WORK
+GENOME_DIR=$NVEC_STAR_INDEX
 LIBRARIES=$WORK/interleaved_libraries.tsv
 THREADS=${SLURM_CPUS_PER_TASK:-16}
 
 line=$(grep -v '^#' "$LIBRARIES" | sed -n "${SLURM_ARRAY_TASK_ID}p")
 [ -n "$line" ] || { echo "no library line ${SLURM_ARRAY_TASK_ID} in $LIBRARIES" >&2; exit 1; }
 IFS=$'\t' read -r project library fastq <<<"$line"
+fastq=$(under "$NVEC_RAW" "$fastq")
 [ -s "$fastq" ] || { echo "$project $library: no FASTQ $fastq" >&2; exit 1; }
 
 out=$WORK/out/$project/$library

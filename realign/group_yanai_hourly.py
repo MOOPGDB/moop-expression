@@ -15,10 +15,12 @@ import re
 import shutil
 import sys
 
-WORK = '/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2'
-BUNDLE = ('/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/build_and_load_db/v2/data/Nematostella_vectensis/'
-          'GCA_033964005.1/NV2/expression/Yanai_mid_developmental_transition')
-BIOSAMPLES = os.path.join(WORK, 'sheets', 'biosample_PRJNA287810_nematostella_2026-12-03.txt')
+import realign_settings
+
+SETTINGS = realign_settings.load('MOOP_DATA', 'SHEET_CACHE')
+BUNDLE = os.path.join(SETTINGS['MOOP_DATA'], 'Nematostella_vectensis', 'GCA_033964005.1', 'NV2',
+                      'expression', 'Yanai_mid_developmental_transition')
+BIOSAMPLES = os.path.join(SETTINGS['SHEET_CACHE'], 'biosample_PRJNA287810_nematostella_2026-12-03.txt')
 
 
 def timepoints():

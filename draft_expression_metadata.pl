@@ -14,7 +14,7 @@
 #                   curl -s 'https://www.ebi.ac.uk/ena/portal/api/filereport?accession=<PRJNA>&result=read_run&fields=run_accession,sample_accession,sample_title,study_title,library_strategy&format=tsv' > ena.tsv
 #   --names       where a sample's name comes from (default sheet; see below)
 #
-# The contract is notes/EXPRESSION_BUNDLE_SPEC.md (samples.tsv, experiment.json). This writes a
+# The contract is EXPRESSION_BUNDLE_SPEC.md, moop website repo (samples.tsv, experiment.json). This writes a
 # DRAFT: group labels, display order and the experiment label are a person's decisions.
 #
 # WHO A SAMPLE IS is checked against the reads STAR aligned, never taken from the order of a list.
@@ -60,7 +60,7 @@ my %MASTER_KEY_ALIASES = (
 );
 ## experiment.json access levels the site knows (spec: anything else fails closed)
 my %ACCESS_LEVELS = (PUBLIC => 1, COLLABORATOR => 1, IP_IN_RANGE => 1, ADMIN => 1);
-## the sheet stops being a track list at this header (notes/EXPRESSION_COUNT_TABLES_PLAN.md)
+## the sheet stops being a track list at this header
 my $SHEET_END = qr/^#####\s*Combo Tracks/;
 ## read 1 / read 2 of a paired-end library, by FASTQ name (Illumina _R1_/_R2_, SRA _1/_2)
 my $READ1_FILE = qr/(?:_R1_|_R1\.|_1\.f(?:ast)?q)/;

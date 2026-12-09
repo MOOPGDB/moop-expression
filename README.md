@@ -1,8 +1,8 @@
-# Expression bundles (compute side)
+# moop-expression
 
 Turns STAR alignments into the expression bundles MOOP reads: one folder per experiment with
 `samples.tsv`, `experiment.json`, `counts.tsv`, `tpm.tsv`, `qc.tsv` and `provenance.json`. The format is
-`notes/EXPRESSION_BUNDLE_SPEC.md`. copy2moop ships the bundles with the gene set.
+`docs/EXPRESSION_BUNDLE_SPEC.md` in the moop website repo. copy2moop ships the bundles with the gene set.
 
 | File | What it does |
 |---|---|
@@ -11,7 +11,7 @@ Turns STAR alignments into the expression bundles MOOP reads: one folder per exp
 | `count_expression.pl` | Runs featureCounts and writes `counts.tsv`, `tpm.tsv`, `qc.tsv` and `provenance.json`. |
 | `expression.conf.example` | Settings: where the build data, sheets, logs and featureCounts output are. Copy it to your working folder as `expression.conf`. |
 | `experiments.tsv.example` | One row per bundle: its organism, gene set, project, alignments, GTF, sheet and options. Copy it to your working folder as `experiments.tsv`. |
-| `check_expression_bundle.pl` | Checks a bundle against the rules the site's code applies (notes/EXPRESSION_CHECKER_FROM_WEB_2026-12-02.md). Errors = the site would hide the experiment or break gene pages; exit 1. Run by make_bundle.sh after counting and by copy2moop_v2.sh before sending. `--gene-set <dir>` checks every bundle of a gene set. |
+| `check_expression_bundle.pl` | Checks a bundle against the rules the site's code applies (the website's lib/expression_functions.php). Errors = the site would hide the experiment or break gene pages; exit 1. Run by make_bundle.sh after counting and by copy2moop_v2.sh before sending. `--gene-set <dir>` checks every bundle of a gene set. |
 | `tests/` | Tests that run on made-up data: `perl tests/draft_expression_metadata_test.pl`, `perl tests/count_expression_test.pl`, `perl tests/check_expression_bundle_test.pl`. |
 
 **The repository holds only the scripts.** `expression.conf` and `experiments.tsv` live in a working
@@ -26,7 +26,7 @@ These scripts are **route A**: reads aligned to a genome with STAR, counted per 
 BAMs are also the JBrowse tracks). **Route B** is salmon against a set of transcripts, for gene sets whose
 reference is a transcriptome or when only explorer values are wanted (first used for Smed Davies 2017; scripts
 in `realign/`). Both make the same bundle files and pass the same checker. When to use which, and exactly how
-each was run: `notes/EXPRESSION_METHODS.md`.
+each was run: `METHODS.md`.
 
 ## Setup
 

@@ -3,10 +3,10 @@
 
   python3 build_bundle.py            -> bundle/Davies_2017_embryogenesis/ + label_check.tsv
 
-Inputs (all in expression_v2/davies_2017 unless said):
+Inputs (all in $DAVIES_WORK from expression.conf unless said):
   quant/<sample_id>/quant.sf, lib_format_counts.json, aux_info/meta_info.json, run_accession   (salmon_quant.sbatch)
   original_from_moop_2026-12-02/   the live bundle (GEO RPKM): samples.tsv rows/order, label, citation; RPKM for the label check
-  moop-pipeline/notes/DAVIES_2017_SRA_RUNS_2026-12-02.tsv   sample_id -> SRR
+  davies_2017_runs.tsv (next to this script)   sample_id -> SRR
   gene set features.tsv            the 36,035 gene ids
 
 Gene = its one transcript (SMED30015584 -> gene-SMED30015584).
@@ -18,12 +18,13 @@ import math
 import os
 import sys
 
-WORK = '/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/davies_2017'
-PIPE = '/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/moop-pipeline'
-GENE_SET = ('/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/build_and_load_db/v2/data/'
-            'Schmidtea_mediterranea/smed_20140614/smed_20140614')
+import realign_settings
+
+SETTINGS = realign_settings.load('DAVIES_WORK', 'MOOP_DATA')
+WORK = SETTINGS['DAVIES_WORK']
+GENE_SET = os.path.join(SETTINGS['MOOP_DATA'], 'Schmidtea_mediterranea', 'smed_20140614', 'smed_20140614')
 ORIG = os.path.join(WORK, 'original_from_moop_2026-12-02')
-RUNS = os.path.join(PIPE, 'notes', 'DAVIES_2017_SRA_RUNS_2026-12-02.tsv')
+RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'davies_2017_runs.tsv')
 OUT = os.path.join(WORK, 'bundle', 'Davies_2017_embryogenesis')
 
 

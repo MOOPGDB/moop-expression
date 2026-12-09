@@ -8,13 +8,21 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=16G
 #SBATCH --time=12:00:00
-#SBATCH --output=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/logs/count_reitzel_tagseq_%j.log
+#SBATCH --output=logs/count_reitzel_tagseq_%j.log
+## Submit from the working folder (expression.conf, logs/ there).
 set -euo pipefail
+## Settings: expression.conf in the folder you submit from (or $EXPRESSION_CONF); see expression.conf.example
+EXPRESSION_CONF=${EXPRESSION_CONF:-${SLURM_SUBMIT_DIR:-$PWD}/expression.conf}
+[ -r "$EXPRESSION_CONF" ] || { echo "ERROR: no settings file $EXPRESSION_CONF (submit from the working folder or set EXPRESSION_CONF)" >&2; exit 1; }
+source "$EXPRESSION_CONF"
+: "${EXPRESSION_REPO:?set EXPRESSION_REPO in $EXPRESSION_CONF}"
+: "${MOOP_DATA:?set MOOP_DATA in $EXPRESSION_CONF}"
+: "${COUNTS_WORK:?set COUNTS_WORK in $EXPRESSION_CONF}"
 source /etc/profile.d/modules.sh
 module load subread/2.0.2
-CFG=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/moop-pipeline/config/expression
-GS=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/build_and_load_db/v2/data/Nematostella_vectensis/GCA_033964005.1/NV2
-WORK=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/featurecounts/Nematostella_vectensis/GCA_033964005.1/NV2
+CFG=$EXPRESSION_REPO
+GS=$MOOP_DATA/Nematostella_vectensis/GCA_033964005.1/NV2
+WORK=$COUNTS_WORK/Nematostella_vectensis/GCA_033964005.1/NV2
 for exp in Leach_light_removal Leach_light_colour Leach_in_situ_daily; do
   echo "[$(date '+%F %T')] $exp"
   perl "$CFG/count_expression.pl" --bundle "$GS/expression/$exp" --alignments /dev/null --gtf "$GS/genes.gtf" \

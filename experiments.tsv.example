@@ -1,6 +1,6 @@
 # One row per expression bundle (tab-separated). '-' in a column = that column's default, described below. Read by make_bundle.sh.
 #   experiment  the bundle's folder name: letters, digits, _ . - only. It is an identifier on the site --
-#               once published, never rename it (notes/EXPRESSION_BUNDLE_SPEC.md)
+#               once published, never rename it (EXPRESSION_BUNDLE_SPEC.md, moop website repo)
 #   organism assembly gene_set   MOOP's names; the bundle goes to MOOP_DATA/<organism>/<assembly>/<gene_set>/expression/
 #               (<assembly> as the build folder names it: the genome accession)
 #   project     the id in the FASTQ paths STAR read (MOLNG-1180, PRJNA189768): picks the samples

@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 ## Davies et al. 2017 Smed embryogenesis (PRJNA324545): salmon quant of each of the 40 single-end runs against the
-## 36,035 smed_20140614 transcripts. Methods: moop-pipeline/notes/EXPRESSION_METHODS.md.
+## 36,035 smed_20140614 transcripts. Methods: METHODS.md.
 ##
 ##   sbatch salmon_quant.sbatch          one array task per run (runs.tsv line); finished runs are skipped
 ##
@@ -15,11 +15,18 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=16G
 #SBATCH --time=4:00:00
-#SBATCH --output=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/davies_2017/logs/salmon_%A_%a.log
+#SBATCH --output=logs/salmon_davies_%A_%a.log
+## Submit from the working folder (expression.conf, logs/ there).
 set -euo pipefail
 
-WORK=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/davies_2017
-READS=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/SRA_downloads/Schmidtea_mediterranea/PRJNA324545_Davies_2017_embryogenesis
+## Settings: expression.conf in the folder you submit from (or $EXPRESSION_CONF); see expression.conf.example
+EXPRESSION_CONF=${EXPRESSION_CONF:-${SLURM_SUBMIT_DIR:-$PWD}/expression.conf}
+[ -r "$EXPRESSION_CONF" ] || { echo "ERROR: no settings file $EXPRESSION_CONF (submit from the working folder or set EXPRESSION_CONF)" >&2; exit 1; }
+source "$EXPRESSION_CONF"
+: "${DAVIES_WORK:?set DAVIES_WORK in $EXPRESSION_CONF}"
+: "${DAVIES_READS:?set DAVIES_READS in $EXPRESSION_CONF}"
+WORK=$DAVIES_WORK
+READS=$DAVIES_READS
 THREADS=${SLURM_CPUS_PER_TASK:-8}
 
 line=$(tail -n +2 "$READS/runs.tsv" | sed -n "${SLURM_ARRAY_TASK_ID}p")

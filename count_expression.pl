@@ -16,7 +16,7 @@
 #   --strand      auto (default): decided per sample from the counts (below). 0/1/2 = featureCounts -s
 #                 for every sample (unstranded / forward / reverse); auto's verdict is still reported.
 #
-# The contract is notes/EXPRESSION_BUNDLE_SPEC.md. Writes into --bundle:
+# The contract is EXPRESSION_BUNDLE_SPEC.md, moop website repo. Writes into --bundle:
 #   counts.tsv       raw counts, gene x sample, genes in byte order
 #   tpm.tsv          values in the bundle's unit (experiment.json "unit"; absent = TPM), 3 decimals:
 #                      TPM  from counts and exon-union gene length (featureCounts' Length column is the

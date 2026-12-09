@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-## Build expression bundles (notes/EXPRESSION_BUNDLE_SPEC.md) for experiments listed in experiments.tsv.
+## Build expression bundles (EXPRESSION_BUNDLE_SPEC.md, moop website repo) for experiments listed in experiments.tsv.
 ##
 ##   make_bundle.sh <experiment> [<experiment> ...]   these experiments
 ##   make_bundle.sh --all                             every experiment in experiments.tsv

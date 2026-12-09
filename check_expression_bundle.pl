@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # Check expression bundles before they are shipped: the rules the web site's code applies
-# (notes/EXPRESSION_CHECKER_FROM_WEB_2026-12-02.md, from lib/expression_functions.php) plus the spec
-# (notes/EXPRESSION_BUNDLE_SPEC.md). Read-only.
+# (from the website's lib/expression_functions.php) plus the spec
+# (EXPRESSION_BUNDLE_SPEC.md, moop website repo). Read-only.
 #
 #   check_expression_bundle.pl <bundle_dir> [<bundle_dir> ...]
 #   check_expression_bundle.pl --gene-set <gene_set_dir>        every <gene_set_dir>/expression/*/
@@ -24,8 +24,8 @@ my $ACCESS_LEVELS = qr/^(?:PUBLIC|COLLABORATOR|IP_IN_RANGE|ADMIN)$/;
 my $UNIT_OK       = qr/^[A-Za-z][A-Za-z0-9 .\/-]{0,11}$/;
 my $VALUE_OK      = qr/^(?:|NA|(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)$/;
 my $EXAMPLES      = 5;
-## rule 24: a `time` cell the site reads (lib/expression_functions.php moop_expression_hours(), web note
-## notes/EXPRESSION_TIME_COLUMN_FROM_WEB_2026-12-03.md): a number then a unit, optional space, any case
+## rule 24: a `time` cell the site reads (the website's lib/expression_functions.php, moop_expression_hours()):
+## a number then a unit, optional space, any case
 my $TIME_READABLE = qr/^\s*-?\d+(?:\.\d+)?\s*(?:hpf|h|hr|hrs|hours?|min|mins|minutes?|dpf|d|days?)\s*$/i;
 ## ... and a group or stage that mentions a time (so the experiment looks like a time course)
 my $TIME_MENTION  = qr/\d+\s*(?:hpf|dpf|h|min)\b/i;

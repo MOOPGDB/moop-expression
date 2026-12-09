@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Draft samples.tsv + experiment.json for the Gibson projects whose STAR output is in NAMED folders
-(/n/sci/SCI-003939-SBNVEC/MOLNG/<project>/<sample>/<sample>.Aligned.sortedByCoord.out.bam), which
+($MOLNG/<project>/<sample>/<sample>.Aligned.sortedByCoord.out.bam; MOLNG in expression.conf), which
 draft_expression_metadata.pl cannot read (it wants numbered <N>/<N>.Log.out folders). 2026-12-03, Claude for smr.
 
   python3 draft_gibson_named_folders.py            writes only where samples.tsv / experiment.json are absent
@@ -13,11 +13,12 @@ import json
 import os
 import re
 
-MOLNG = '/n/sci/SCI-003939-SBNVEC/MOLNG'
-GENE_SET = ('/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/build_and_load_db/v2/data/'
-            'Nematostella_vectensis/GCA_033964005.1/NV2')
-SHEET = ('/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/sheets/'
-         '1RmSAkjrtZTw6VhpKJBH0HfG5F4VMtPEzXUSOhJLiPBM_1331908411_2026-12-02.tsv')
+import realign_settings
+
+SETTINGS = realign_settings.load('MOLNG', 'MOOP_DATA', 'SHEET_CACHE')
+MOLNG = SETTINGS['MOLNG']
+GENE_SET = os.path.join(SETTINGS['MOOP_DATA'], 'Nematostella_vectensis', 'GCA_033964005.1', 'NV2')
+SHEET = os.path.join(SETTINGS['SHEET_CACHE'], '1RmSAkjrtZTw6VhpKJBH0HfG5F4VMtPEzXUSOhJLiPBM_1331908411_2026-12-02.tsv')
 
 COLUMNS = ['sample_id', 'group', 'replicate', 'stage', 'tissue', 'condition', 'time', 'treatment',
            'track_keys', 'name', 'name_source', 'bam']

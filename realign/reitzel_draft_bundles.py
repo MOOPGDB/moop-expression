@@ -25,12 +25,13 @@ import json
 import os
 import re
 
-WORK = '/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2'
-REALIGN = os.path.join(WORK, 'realign')
+import realign_settings
+
+SETTINGS = realign_settings.load('REALIGN_WORK', 'REITZEL_READS', 'MOOP_DATA')
+REALIGN = SETTINGS['REALIGN_WORK']
 LIBRARIES = os.path.join(REALIGN, 'reitzel_tagseq_libraries.tsv')
-RUN_TABLES = '/n/sci/SCI-003939-SBNVEC/SRA/nvec/Leach_2019/GPL23802'
-GENE_SET = ('/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/moop/build_and_load_db/v2/data/'
-            'Nematostella_vectensis/GCA_033964005.1/NV2')
+RUN_TABLES = SETTINGS['REITZEL_READS']
+GENE_SET = os.path.join(SETTINGS['MOOP_DATA'], 'Nematostella_vectensis', 'GCA_033964005.1', 'NV2')
 
 COLUMNS = ['sample_id', 'group', 'replicate', 'stage', 'tissue', 'condition', 'time', 'treatment', 'sample_type',
            'biosample', 'run_accession', 'gsm', 'bam']

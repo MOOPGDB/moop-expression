@@ -3,7 +3,7 @@
 ##   PRJNA546501  light removal (GSE132202)            136 samples
 ##   PRJNA548291  light colour response (GSE132526)     96 samples
 ##   PRJNA601911  in-situ daily time series (GSE143861) 66 samples
-## Reads: /n/sci/SCI-003939-SBNVEC/SRA/nvec/Leach_2019/GPL23802/<project>/<SRR>.fastq (single-end 101 bp).
+## Reads: $REITZEL_READS/<project>/<SRR>.fastq (single-end 101 bp).
 ## The 2019 alignments (Leach_2019/.../ALIGNMENTS, scratch) used untrimmed reads; only PRJNA601911's BAMs survive.
 ##
 ## Why trim: the libraries are 3' Tag-Seq. 95% of reads start with a 4-base leader + GGG (template switch) and
@@ -23,17 +23,33 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=40G
 #SBATCH --time=4:00:00
-#SBATCH --output=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/realign/logs/reitzel_%A_%a.log
+#SBATCH --output=logs/realign_reitzel_%A_%a.log
+## Submit from the working folder (expression.conf, logs/ there).
 set -euo pipefail
 
-WORK=/n/sci/SCI-004223-SBGENOMES/dev/smr_dev/expression_v2/realign
-GENOME_DIR=/n/sci/SCI-003939-SBNVEC/genomes/Nvec200/
+## Settings: expression.conf in the folder you submit from (or $EXPRESSION_CONF); see expression.conf.example
+EXPRESSION_CONF=${EXPRESSION_CONF:-${SLURM_SUBMIT_DIR:-$PWD}/expression.conf}
+[ -r "$EXPRESSION_CONF" ] || { echo "ERROR: no settings file $EXPRESSION_CONF (submit from the working folder or set EXPRESSION_CONF)" >&2; exit 1; }
+source "$EXPRESSION_CONF"
+: "${REALIGN_WORK:?set REALIGN_WORK in $EXPRESSION_CONF}"
+: "${NVEC_STAR_INDEX:?set NVEC_STAR_INDEX in $EXPRESSION_CONF}"
+: "${REITZEL_READS:?set REITZEL_READS in $EXPRESSION_CONF}"
+## Table paths are relative to a read folder from the settings (the repo's tables) or absolute (older copies)
+under() {
+  local root=$1 list=$2 part out=()
+  IFS=',' read -r -a parts <<<"$list"
+  for part in "${parts[@]}"; do [[ $part == /* ]] || part=$root/$part; out+=("$part"); done
+  (IFS=','; echo "${out[*]}")
+}
+WORK=$REALIGN_WORK
+GENOME_DIR=$NVEC_STAR_INDEX
 LIBRARIES=$WORK/reitzel_tagseq_libraries.tsv
 THREADS=${SLURM_CPUS_PER_TASK:-8}
 
 line=$(grep -v '^#' "$LIBRARIES" | sed -n "${SLURM_ARRAY_TASK_ID}p")
 [ -n "$line" ] || { echo "no sample line ${SLURM_ARRAY_TASK_ID} in $LIBRARIES" >&2; exit 1; }
 IFS=$'\t' read -r project sample fastqs n_runs description <<<"$line"
+fastqs=$(under "$REITZEL_READS" "$fastqs")
 
 out=$WORK/out/$project/$sample
 if [ -s "$out/$sample.Log.final.out" ] && [ -s "$out/$sample.Aligned.sortedByCoord.out.bam" ]; then
