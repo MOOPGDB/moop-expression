@@ -2,3 +2,5 @@ expression.conf
 experiments.tsv
 .nfs*
 __pycache__/
+*.swp
+*~

@@ -2,11 +2,52 @@
 
 Makes MOOP expression bundles (counts + TPM/CPM per gene, one folder per experiment) from STAR alignments.
 
+This is part of MOOP. It makes expression bundles for a MOOP site's gene pages; it is not useful on its own,
+without a MOOP site.
+
 ## Requirements
 
 - A MOOP build data folder with the gene set already built. See the moop-pipeline repository (coming soon).
-- The reads already aligned with STAR. This does not run STAR; it reads STAR's output folder (`alignments` in
-  `experiments.tsv`). To align a study first, see `realign/`.
+- The reads already aligned to the genome (BAM files). This does not align reads. `make_bundle.sh` needs STAR's
+  output folder; by hand, any BAM works. To align a study first, see `realign/`.
+
+## Make a bundle by hand
+
+The simplest way: BAM files plus two files you write.
+
+1. Make the bundle folder: `$MOOP_DATA/<organism>/<assembly>/<gene_set>/expression/<experiment>/`
+2. In it, write `samples.tsv` (tab-separated; `sample_id` and `group` required, `bam` = path to the sample's BAM):
+
+   ```
+   sample_id	group	replicate	bam
+   wt_1	wild type	1	/path/to/wt_1.bam
+   wt_2	wild type	2	/path/to/wt_2.bam
+   mut_1	mutant	1	/path/to/mut_1.bam
+   ```
+
+3. And `experiment.json` (`label` required; `unit` is `TPM`, or `CPM` for 3'-end libraries):
+
+   ```json
+   {"label": "foxA mutant vs wild type (Gibson Lab)", "unit": "TPM", "access_level": "PUBLIC"}
+   ```
+
+4. Count and check:
+
+   ```bash
+   B=$MOOP_DATA/<organism>/<assembly>/<gene_set>
+   perl /path/to/moop-expression/count_expression.pl \
+     --bundle $B/expression/<experiment> \
+     --gtf $B/genes.gtf \
+     --work /path/to/counts_work/<experiment>
+   perl /path/to/moop-expression/check_expression_bundle.pl \
+     $B/expression/<experiment>
+   ```
+
+   Needs featureCounts (subread) on the PATH.
+
+# From a track sheet (make_bundle.sh)
+
+How the bundles are made at SIMR: samples, names and descriptions come from the track sheet.
 
 ## Set up a working folder
 
