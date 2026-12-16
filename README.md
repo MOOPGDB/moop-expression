@@ -5,6 +5,20 @@ Makes MOOP expression bundles (counts + TPM/CPM per gene, one folder per experim
 This is part of MOOP. It makes expression bundles for a MOOP site's gene pages; it is not useful on its own,
 without a MOOP site.
 
+## Where this fits in MOOP
+
+<!-- The same table is in every MOOP tool repo; keep them in step. -->
+moop-pipeline builds each gene set (`organism.sqlite` and its files) and ships it to the site with copy2moop.
+
+| Repo | Needs moop-pipeline results | moop-pipeline uses its results | Run it |
+|---|---|---|---|
+| moop-oma | — | ✓ names (human orthologs) and GO terms | before the gene set is built |
+| moop-rosettastone | ✓ gene sets, names, organism.sqlite (MOOP mode) | ✓ crosswalk.sqlite, shipped by copy2moop | after all of an organism's gene sets are built |
+| **moop-expression** (this repo) | **✓ the built gene set** | **✓ expression bundles, shipped by copy2moop** | **after the gene set is built** |
+| moop-orgdb | ✓ features.tsv and the GO files | — (not shipped) | after the gene set is built |
+
+✓ = yes, — = no. moop-oma also calls moop-pipeline's `find_reference_genome.pl` (`MOOP_PIPELINE` in `oma.conf`).
+
 ## Requirements
 
 - A MOOP build data folder with the gene set already built. See the moop-pipeline repository (coming soon).
