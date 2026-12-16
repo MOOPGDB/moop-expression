@@ -22,7 +22,7 @@ moop-pipeline builds each gene set (`organism.sqlite` and its files) and ships i
 
 ## Requirements
 
-- A MOOP build data folder with the gene set already built. See the moop-pipeline repository (coming soon).
+- A MOOP build data folder with the gene set already built. See [moop-pipeline](https://github.com/MOOPGDB/moop-pipeline).
 - The reads already aligned to the genome (BAM files). This does not align reads. `make_bundle.sh` needs STAR's
   output folder; by hand, any BAM works. To align a study first, see `realign/`.
 

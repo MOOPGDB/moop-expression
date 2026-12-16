@@ -2,16 +2,16 @@
 
 How each expression experiment's numbers were made, from raw reads to the bundle on the site. One section per
 re-processing. Each bundle's `provenance.json` also records its own tools, versions and parameters (written by
-`config/expression/count_expression.pl`); this file is the narrative and the reasons.
+`count_expression.pl`); this file is the narrative and the reasons.
 
-Exact scripts used are kept in `config/expression/realign/` (copies of the ones that ran; the working copies
-and logs are in `dev/smr_dev/expression_v2/realign/` and `dev/smr_dev/moop/SRA_downloads/`).
+Exact scripts used are kept in `realign/` (copies of the ones that ran; the working copies and logs stay in the
+expression working folder and the SRA download folder on the cluster that ran them).
 
 ## Two routes from reads to a bundle
 
 Which route depends on the reference the gene set sits on. Both end in the same bundle: `counts.tsv` (whole
 numbers), `tpm.tsv` (TPM per gene, ids = the gene set's gene ids), `qc.tsv`, `samples.tsv`, `experiment.json`,
-`provenance.json`, checked by `config/expression/check_expression_bundle.pl` before shipping.
+`provenance.json`, checked by `check_expression_bundle.pl` before shipping.
 
 | | **A. Genome route** (STAR + featureCounts) | **B. Transcriptome route** (salmon) |
 |---|---|---|
@@ -21,7 +21,7 @@ numbers), `tpm.tsv` (TPM per gene, ids = the gene set's gene ids), `qc.tsv`, `sa
 | Counts | featureCounts on the BAMs: reads/pairs per gene, unique reads only, exons of `genes.gtf`; whole numbers | salmon NumReads per transcript (reads fitting several transcripts are shared, so fractional) → summed per gene → **rounded** |
 | TPM | from counts and exon-union gene length (count_expression.pl); **CPM** instead for 3'-end libraries (below) | salmon's TPM (from its effective lengths), summed per gene |
 | Strand | decided per sample from featureCounts with -s 0/1/2 (rule below) | salmon infers it (`-l A`); reported in lib_format_counts.json |
-| Scripts | `make_bundle.sh` → draft_expression_metadata.pl + count_expression.pl (experiments.tsv) | per study for now: download.sh, salmon_quant.sbatch (config/expression/realign/), then a bundle-building step |
+| Scripts | `make_bundle.sh` → draft_expression_metadata.pl + count_expression.pl (experiments.tsv) | per study for now: realign/davies_2017_download.sh, realign/salmon_quant.sbatch, then a bundle-building step |
 | Used for | Nematostella vectensis NV2 (all 11 experiments) | Schmidtea mediterranea Davies 2017 |
 
 The two kinds of numbers are both TPM but are not identical in detail (featureCounts drops reads that map to
@@ -47,7 +47,7 @@ bundle's provenance.json names its route (`quantifier`: featureCounts or salmon)
   counts / the sample's total gene count × 1,000,000 (3 decimals), no gene length. A 3' Tag-Seq library gives one
   read per molecule whatever the gene's length, so TPM's length division would rank long genes far too low.
   Spec: EXPRESSION_BUNDLE_SPEC.md, moop website repo, "CPM instead of TPM".
-- **Checks before shipping:** `config/expression/check_expression_bundle.pl` (the site's rules: ids are genes
+- **Checks before shipping:** `check_expression_bundle.pl` (the site's rules: ids are genes
   of the gene set, samples match columns, values, TPM sums; the website's rules).
 
 ## Nematostella vectensis: realignment of paired-end libraries (2026-12-02)
@@ -108,10 +108,10 @@ sample) in `/path/to/SRA/nvec/Leach_2019/GPL23802/<project>/`. The 2019 STAR run
   above, stranded bedGraphs. Test on 200k reads of SAMN13876819: unique 34.0% -> 43.1%, "too short" 26.9% ->
   6.5%; the rest is mostly rRNA ("too many loci" ~25%), which trimming cannot change. Full test sample
   SAMN11960137: 47.5% unique. No UMI de-duplication.
-- Script: `config/expression/realign/realign_reitzel_tagseq.sbatch`, one array task per sample of
-  `reitzel_tagseq_libraries.tsv` (the sample's runs concatenated); output `expression_v2/realign/out/<project>/<BioSample>/`.
+- Script: `realign/realign_reitzel_tagseq.sbatch`, one array task per sample of
+  `reitzel_tagseq_libraries.tsv` (the sample's runs concatenated); output `realign/out/<project>/<BioSample>/` in the working folder.
 - Realign done (slurm 5670886, 298/298): median unique 45% / 37% / 45%; most of the rest maps to too many loci (rRNA).
-- Bundles (`config/expression/realign/reitzel_draft_bundles.py`, counted by `reitzel_count.sbatch`, slurm 5673005):
+- Bundles (`realign/reitzel_draft_bundles.py`, counted by `reitzel_count.sbatch`, slurm 5673005):
   all samples forward-stranded; unit CPM; `time` in hours and `treatment` = the series.
   - **Leach_light_removal** (PRJNA546501; Leach & Reitzel 2019, Mol Ecol, PMID 31264275): every 4 h for 3 days, groups
     `light:dark ZT2` .. `ZT22`, `light removed ZT26` .. `ZT66` (light removed at hour 24), `dark:dark ZT2` .. `ZT66`.
@@ -134,12 +134,12 @@ Levin et al. 2016 (PMID:26886793). Bundle `Yanai_mid_developmental_transition`, 
 
 - **Nematostella samples only.** The BioProject also holds Amphimedon (124) and Mnemiopsis (40) runs; the 2019
   pipeline aligned those to Nvec200 too (1-2% mapped). make_bundle.sh picks samples by project id in the FASTQ path,
-  so its `alignments` is a folder of links to the 123 Nvec samples (`expression_v2/alignments_links/PRJNA287810_nematostella/`, README there).
+  so its `alignments` is a folder of links to the 123 Nvec samples (`alignments_links/PRJNA287810_nematostella/` in the working folder, README there).
 - **CEL-Seq, a 3'-end method: unit CPM.** 35 bp single-end, forward-stranded. Reads along genes >=2 kb, 5'->3' by tenths:
   34.5% in the 3'-most tenth (Reitzel Tag-Seq 37.6%; a full-length Gibson library 9.4%, even across the gene).
 - **Time points** from NCBI BioSample `timepoint` (minutes after fertilization; the track sheet has none):
   single embryos, -20 to 4320 min, 113 time points. Grouped by hour (user): `<h>hpf`; the -20 min embryo is
-  `egg (-20min)`. `time` column = minutes. Script: config/expression/realign/group_yanai_hourly.py.
+  `egg (-20min)`. `time` column = minutes. Script: realign/group_yanai_hourly.py.
 - **5 embryos left out (user):** under 0.1M reads assigned to genes (median embryo 0.86M); their profiles resemble
   their time neighbours far less (best log2(CPM+1) Pearson 0.31-0.64 vs median 0.85; by depth: <0.1M 0.47,
   0.1-0.3M 0.66, 0.3-0.6M 0.82, >0.6M 0.85). The embryos were sequenced; the libraries gave too few reads to
@@ -151,7 +151,7 @@ Levin et al. 2016 (PMID:26886793). Bundle `Yanai_mid_developmental_transition`, 
 
 STAR output in named folders (`$MOLNG/<project>/<sample>/`, `expression.conf`), which the drafter cannot read
 (it wants numbered `<N>/<N>.Log.out`). So samples.tsv + experiment.json are drafted from the track sheet by
-config/expression/realign/draft_gibson_named_folders.py (a `bam` column per sample), then counted and checked as
+realign/draft_gibson_named_folders.py (a `bam` column per sample), then counted and checked as
 make_bundle.sh does (count_gibson_named_folders.sbatch). Both paired-end, full-length (reads spread evenly along
 genes): unit TPM.
 - `Gibson_tissue_transcriptomes`: 12 samples, animals S1-S3 x Tentacle / Oral disk / Pharynx / Body wall.
@@ -168,9 +168,9 @@ genes): unit TPM.
 **Reads:** PRJNA324545, 40 single-end runs SRR3629913–SRR3629952, one per sample (runs.tsv; GSM and read count
 checked against ENA's file report for all 40). Downloaded 2026-12-02 from NCBI's SRA open-data bucket
 (`https://sra-pub-run-odp.s3.amazonaws.com/sra/<SRR>/<SRR>`), converted with sratoolkit 3.2.0 `fasterq-dump`,
-the number of reads checked against the run's read count, compressed with pigz 2.8 (download.sh). ENA's FASTQ
+the number of reads checked against the run's read count, compressed with pigz 2.8 (realign/davies_2017_download.sh). ENA's FASTQ
 server was tried first and gave ~20 kB/s that night.
-Stored in `dev/smr_dev/moop/SRA_downloads/Schmidtea_mediterranea/PRJNA324545_Davies_2017_embryogenesis/fastq/`.
+Stored in the SRA download folder, `Schmidtea_mediterranea/PRJNA324545_Davies_2017_embryogenesis/fastq/`.
 
 **Quantification (chosen 2026-12-02: values for the expression explorer only, no JBrowse tracks):**
 salmon 2.5.1 (module salmon/2.5.1).
@@ -191,8 +191,8 @@ salmon 2.5.1 (module salmon/2.5.1).
   so count and TPM agree on zero; `tpm_transcripts.tsv` = salmon TPM unaltered; `qc.tsv` = reads, mapping rate,
   library type per sample. Same folder, sample ids and rows as the GEO version, plus a `run_accession` column; unit
   TPM; summary rewritten. All 36,035 genes have values (GEO's table had 35,262). Checker: 0 errors, 0 warnings.
-  The GEO version is kept in `dev/smr_dev/expression_v2/davies_2017/original_from_moop_2026-12-02/`.
-- Label check (expression_v2/davies_2017/label_check.tsv): every sample's TPM correlates best (Spearman, 35,262
+  The GEO version is kept in the expression working folder, `davies_2017/original_from_moop_2026-12-02/`.
+- Label check (working folder: davies_2017/label_check.tsv): every sample's TPM correlates best (Spearman, 35,262
   genes) with its own GEO RPKM column: 0.950-0.969 for yolk, embryos and C4 (next best other column <= 0.93);
   0.890-0.893 for SX_1-4 (next 0.85-0.87). SX is lower because those libraries are stranded: salmon counts them
   strand-aware, GEO's bowtie count was strand-blind.

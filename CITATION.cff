@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use moop-expression, please cite it using the metadata below."
+type: software
+title: "moop-expression: expression bundles for MOOP"
+abstract: >-
+  Makes MOOP expression bundles (counts and TPM/CPM per gene, one folder per
+  experiment) from RNA-seq alignments, and checks them against the site's
+  rules before shipping. Part of MOOP, the Multi-Organism Omics Platform.
+authors:
+  - given-names: "Sofia M. C."
+    family-names: Robb
+    orcid: "https://orcid.org/0000-0002-3528-5267"
+    affiliation: "Stowers Institute for Medical Research"
+repository-code: "https://github.com/MOOPGDB/moop-expression"
+license: MIT
+keywords:
+  - RNA-seq
+  - gene expression
+  - MOOP
