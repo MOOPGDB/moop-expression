@@ -26,8 +26,8 @@
 ## finds them. Edit samples.tsv (groups, display order, dropped samples) and rerun: the counts are
 ## reused, so a rerun after an edit takes seconds.
 ##
-## Settings (expression.conf; copy expression.conf.example), found in this order:
-##   --conf <file>, then $EXPRESSION_CONF, then ./expression.conf in the folder you run from.
+## Settings (expression.conf; copy expression.conf.example): -c FILE / --conf FILE, else
+##   ./expression.conf in the folder you run from (lib/conf.sh, the same in every MOOP tool repo).
 ## Keep it in the working folder (like OMA_v2/ and orthofinder_v2/), not in the repository: it and
 ## experiments.tsv hold the data paths. The working folder also holds the downloaded sheets, the
 ## Slurm logs and the featureCounts output; the build data folder gets only the finished bundles.
@@ -39,15 +39,19 @@ usage() {
 }
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+for a in "$@"; do case $a in -h|--help) usage 0 ;; esac; done
+# shellcheck disable=SC1091
+source "$HERE/lib/conf.sh"
+find_conf expression.conf "$@"; set -- "${ARGS[@]}"     # sets CONF; ARGS = the other arguments
+EXPRESSION_CONF=$CONF
 
-ALL=false; SBATCH=false; DRAFT_ONLY=false; RECOUNT=(); NAMES=(); ARGS=("$@"); CONF_ARG=
+ALL=false; SBATCH=false; DRAFT_ONLY=false; RECOUNT=(); NAMES=(); PASS_ARGS=("$@")
 while [ $# -gt 0 ]; do
   case "$1" in
     --all)        ALL=true ;;
     --sbatch)     SBATCH=true ;;
     --draft-only) DRAFT_ONLY=true ;;
     --recount)    RECOUNT=(--recount) ;;
-    --conf)       CONF_ARG=${2:?--conf needs a file}; shift ;;
     -h|--help)    usage 0 ;;
     -*)           echo "Unknown option: $1" >&2; usage 1 ;;
     *)            NAMES+=("$1") ;;
@@ -57,9 +61,6 @@ done
 $ALL || [ "${#NAMES[@]}" -gt 0 ] || usage 1
 $ALL && [ "${#NAMES[@]}" -gt 0 ] && { echo "--all takes no experiment names" >&2; exit 1; }
 
-EXPRESSION_CONF=${CONF_ARG:-${EXPRESSION_CONF:-$PWD/expression.conf}}
-[ -r "$EXPRESSION_CONF" ] || { echo "ERROR: no settings file $EXPRESSION_CONF (run from the working folder, or give --conf; see expression.conf.example)" >&2; exit 1; }
-EXPRESSION_CONF=$(cd "$(dirname "$EXPRESSION_CONF")" && pwd)/$(basename "$EXPRESSION_CONF")
 # shellcheck disable=SC1090
 source "$EXPRESSION_CONF"
 : "${MOOP_DATA:?set MOOP_DATA in $EXPRESSION_CONF}"
@@ -72,13 +73,13 @@ THREADS=${SLURM_CPUS_PER_TASK:-${THREADS:-8}}
 if $SBATCH; then
   LOG_DIR=${LOG_DIR:?set LOG_DIR in $EXPRESSION_CONF}
   mkdir -p "$LOG_DIR"
-  PASS=()
-  for arg in "${ARGS[@]}"; do
+  PASS=(-c "$(printf '%q' "$EXPRESSION_CONF")")
+  for arg in "${PASS_ARGS[@]}"; do
     [ "$arg" = --sbatch ] || PASS+=("$(printf '%q' "$arg")")
   done
   exec sbatch --job-name=expr_bundle --cpus-per-task="${SBATCH_CPUS:-8}" --mem="${SBATCH_MEM:-16G}" \
     --time="${SBATCH_TIME:-12:00:00}" --output="$LOG_DIR/expr_bundle_%j.log" \
-    --export=ALL,EXPRESSION_CONF="$EXPRESSION_CONF" \
+    --export=ALL \
     --wrap="$(printf '%q' "$HERE/make_bundle.sh") ${PASS[*]}"
 fi
 

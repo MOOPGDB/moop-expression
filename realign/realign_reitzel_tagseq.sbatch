@@ -27,9 +27,20 @@
 ## Submit from the working folder (expression.conf, logs/ there).
 set -euo pipefail
 
-## Settings: expression.conf in the folder you submit from (or $EXPRESSION_CONF); see expression.conf.example
+## Settings: -c FILE / --conf FILE after the script name (sbatch <script> -c FILE), else expression.conf in the
+## folder you submit from. The same rules as lib/conf.sh, written out: sbatch runs a copy of this script.
+EXPRESSION_CONF=; REST=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    -c|--conf) [ $# -ge 2 ] || { echo "ERROR: $1 needs a file name" >&2; exit 1; }; EXPRESSION_CONF=$2; shift 2 ;;
+    --conf=*)  EXPRESSION_CONF=${1#--conf=}; shift ;;
+    *)         REST+=("$1"); shift ;;
+  esac
+done
+set -- ${REST[@]+"${REST[@]}"}
 EXPRESSION_CONF=${EXPRESSION_CONF:-${SLURM_SUBMIT_DIR:-$PWD}/expression.conf}
-[ -r "$EXPRESSION_CONF" ] || { echo "ERROR: no settings file $EXPRESSION_CONF (submit from the working folder or set EXPRESSION_CONF)" >&2; exit 1; }
+[ -r "$EXPRESSION_CONF" ] || { echo "ERROR: no settings file $EXPRESSION_CONF (give -c FILE, or submit from the working folder)" >&2; exit 1; }
+echo "config: $EXPRESSION_CONF" >&2
 source "$EXPRESSION_CONF"
 : "${REALIGN_WORK:?set REALIGN_WORK in $EXPRESSION_CONF}"
 : "${NVEC_STAR_INDEX:?set NVEC_STAR_INDEX in $EXPRESSION_CONF}"

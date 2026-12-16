@@ -14,6 +14,7 @@ moop-pipeline builds each gene set (`organism.sqlite` and its files) and ships i
 |---|---|---|---|
 | moop-oma | — | ✓ names (human orthologs) and GO terms | before the gene set is built |
 | moop-rosettastone | ✓ gene sets, names, organism.sqlite (MOOP mode) | ✓ crosswalk.sqlite, shipped by copy2moop | after all of an organism's gene sets are built |
+| moop-orthofinder | ✓ organism.sqlite and protein.aa.fa of the clade's gene sets | ✓ homologs.sqlite per clade, shipped by copy2moop | after the clade's gene sets are built |
 | **moop-expression** (this repo) | **✓ the built gene set** | **✓ expression bundles, shipped by copy2moop** | **after the gene set is built** |
 | moop-orgdb | ✓ features.tsv and the GO files | — (not shipped) | after the gene set is built |
 
@@ -75,6 +76,11 @@ mkdir -p logs
 ```
 
 ## expression.conf
+
+Every script finds it the same way (as in every MOOP tool repo, `lib/conf.sh`): `-c FILE` or `--conf FILE`
+anywhere on the command line, else `./expression.conf` in the folder you run (or submit) from. The path used is
+printed as `config: <path>`. For the `realign/` sbatch scripts, put `-c FILE` after the script name:
+`sbatch realign/<script>.sbatch -c FILE`.
 
 Paths and settings, `KEY=value` (bash). Only the first two usually need editing.
 

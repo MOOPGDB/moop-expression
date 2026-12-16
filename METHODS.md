@@ -63,7 +63,7 @@ libraries as single-end:
 
 **How:**
 
-- STAR 2.7.10b, one run per library with both mates; genome index `/n/sci/SCI-003939-SBNVEC/genomes/Nvec200/`
+- STAR 2.7.10b, one run per library with both mates; genome index `$NVEC_STAR_INDEX` (Nvec200; `expression.conf`)
   (the original index is gone; this one is versionGenome 2.7.4a, which STAR 2.7.3a refuses, so 2.7.10b).
 - Options as the first runs (makeRunFiles.sh, stranded branch):
   `--outSAMprimaryFlag OneBestScore --outFilterMultimapNmax 20 --outFilterMismatchNoverLmax 0.1
@@ -97,7 +97,7 @@ libraries as single-end:
 Three projects of the Reitzel Lab (Leach et al.), in the track sheet, never made into bundles:
 PRJNA546501 light removal (GSE132202, 136 samples), PRJNA548291 light colour response (GSE132526, 96),
 PRJNA601911 in-situ daily time series (GSE143861, 66). Reads (single-end 101 bp, HiSeq 2500; 1, 2 or 4 runs per
-sample) in `/n/sci/SCI-003939-SBNVEC/SRA/nvec/Leach_2019/GPL23802/<project>/`. The 2019 STAR runs wrote to
+sample) in `/path/to/SRA/nvec/Leach_2019/GPL23802/<project>/`. The 2019 STAR runs wrote to
 /scratch; only PRJNA601911's BAMs survive.
 
 - **The libraries are 3' Tag-Seq** (found 2026-12-03 from the reads; SRA says only "cDNA"): in 20,000 reads of
@@ -149,7 +149,7 @@ Levin et al. 2016 (PMID:26886793). Bundle `Yanai_mid_developmental_transition`, 
 
 ## Nematostella vectensis: Gibson Lab tissue transcriptomes (MOLNG-2707) and foxA mutant (MOLNG-3006) (2026-12-03)
 
-STAR output in named folders (`/n/sci/SCI-003939-SBNVEC/MOLNG/<project>/<sample>/`), which the drafter cannot read
+STAR output in named folders (`$MOLNG/<project>/<sample>/`, `expression.conf`), which the drafter cannot read
 (it wants numbered `<N>/<N>.Log.out`). So samples.tsv + experiment.json are drafted from the track sheet by
 config/expression/realign/draft_gibson_named_folders.py (a `bam` column per sample), then counted and checked as
 make_bundle.sh does (count_gibson_named_folders.sbatch). Both paired-end, full-length (reads spread evenly along
