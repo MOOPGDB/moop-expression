@@ -28,7 +28,7 @@
 ##
 ## Settings (expression.conf; copy expression.conf.example): -c FILE / --conf FILE, else
 ##   ./expression.conf in the folder you run from (lib/conf.sh, the same in every MOOP tool repo).
-## Keep it in the working folder (like OMA_v2/ and orthofinder_v2/), not in the repository: it and
+## Keep it in the working folder (like the other MOOP tools' run folders), not in the repository: it and
 ## experiments.tsv hold the data paths. The working folder also holds the downloaded sheets, the
 ## Slurm logs and the featureCounts output; the build data folder gets only the finished bundles.
 set -euo pipefail

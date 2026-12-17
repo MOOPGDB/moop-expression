@@ -4,7 +4,7 @@
 # working folder (this file, experiments.tsv, logs)
 WORK=/path/to/expression_work
 # MOOP build data folder; bundles go to <organism>/<assembly>/<gene_set>/expression/<experiment>/
-MOOP_DATA=/path/to/build_and_load_db/v2/data
+MOOP_DATA=/path/to/moop/data
 
 # --- Defaults: change only if you want ---
 EXPERIMENTS=$WORK/experiments.tsv
