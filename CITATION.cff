@@ -5,7 +5,7 @@ title: "moop-expression: expression bundles for MOOP"
 abstract: >-
   Makes MOOP expression bundles (counts and TPM/CPM per gene, one folder per
   experiment) from RNA-seq alignments, and checks them against the site's
-  rules before shipping. Part of MOOP, the Multi-Organism Omics Platform.
+  rules before shipping. Part of MOOP (Many Organisms One Platform).
 authors:
   - given-names: "Sofia M. C."
     family-names: Robb
